@@ -14,10 +14,31 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
 UNSUPPORTED_MESSAGE = "Model family has no supported SHAP explainer"
+# shortcut: MLP serving models are rejected until a KernelExplainer is added (spec 6.5)
 
 
 class UnsupportedExplainerError(Exception):
     pass
+
+
+def _check_model_columns(model: Any, X: pd.DataFrame, arg_name: str) -> None:
+    expected = getattr(model, "feature_names_in_", None)
+    if expected is not None and list(X.columns) != list(expected):
+        raise ValueError(
+            f"{arg_name} columns must match the model's training feature names and order"
+        )
+
+
+def _align_background(
+    model: Any, background: pd.DataFrame, columns: pd.Index
+) -> pd.DataFrame:
+    expected = getattr(model, "feature_names_in_", None)
+    if expected is not None:
+        _check_model_columns(model, background, "background")
+        return background
+    if set(background.columns) != set(columns):
+        raise ValueError("background columns must match x_row columns")
+    return background[list(columns)]
 
 
 def _linear_margin_weights(model: Any) -> tuple[np.ndarray, float]:
@@ -59,9 +80,17 @@ def _linear_margin_weights(model: Any) -> tuple[np.ndarray, float]:
     return coef, intercept
 
 
-def _tree_shap_matrix(model: Any, X: pd.DataFrame) -> np.ndarray:
-    explainer = shap.TreeExplainer(model)
-    values = explainer.shap_values(X)
+def _tree_shap_matrix(
+    model: Any, X: pd.DataFrame, background: pd.DataFrame | None = None
+) -> np.ndarray:
+    if background is None:
+        explainer = shap.TreeExplainer(model)
+        values = explainer.shap_values(X)
+    else:
+        explainer = shap.TreeExplainer(
+            model, data=background.to_numpy(dtype=float)
+        )
+        values = explainer.shap_values(X.to_numpy(dtype=float))
     if isinstance(values, list):
         return np.asarray(values[-1], dtype=float)
     arr = np.asarray(values, dtype=float)
@@ -89,6 +118,7 @@ def _is_linear_model(model: Any) -> bool:
 
 
 def linear_shap_values(model: Any, X: pd.DataFrame) -> tuple[np.ndarray, float]:
+    _check_model_columns(model, X, "X")
     coef, intercept = _linear_margin_weights(model)
     X_np = X.to_numpy(dtype=float)
     if X_np.shape[1] != len(coef):
@@ -117,6 +147,7 @@ def explain_global(
         X = X_val.iloc[idx]
     else:
         X = X_val
+    _check_model_columns(model, X, "X_val")
 
     if _is_tree_model(model):
         values = _tree_shap_matrix(model, X)
@@ -144,13 +175,15 @@ def explain_local(
         raise ValueError("background must not be empty")
     if top_k < 1:
         raise ValueError("top_k must be >= 1")
+    _check_model_columns(model, x_row, "x_row")
+    background = _align_background(model, background, x_row.columns)
 
     if _is_tree_model(model):
-        values = _tree_shap_matrix(model, x_row)[0]
+        values = _tree_shap_matrix(model, x_row, background)[0]
     elif _is_linear_model(model):
         coef, _ = _linear_margin_weights(model)
         x_np = x_row.to_numpy(dtype=float)[0]
-        bg_np = background[x_row.columns].to_numpy(dtype=float)
+        bg_np = background.to_numpy(dtype=float)
         if x_np.shape[0] != len(coef):
             raise ValueError(f"Model expects {len(coef)} features, got {x_np.shape[0]}")
         values = coef * (x_np - bg_np.mean(axis=0))

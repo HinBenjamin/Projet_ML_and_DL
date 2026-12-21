@@ -38,6 +38,23 @@ def test_select_calibrator_returns_lowest_brier():
     assert briers[cal.method] == min(briers.values())
 
 
+def test_select_calibrator_scores_on_held_out_data():
+    y_fit, p_fit = _overconfident_sample(seed=0, n=1000)
+    y_eval, p_eval = _overconfident_sample(seed=1, n=1000)
+    cal, briers = select_calibrator(y_fit, p_fit, y_eval=y_eval, proba_eval=p_eval)
+    for method in ("sigmoid", "isotonic"):
+        fitted = ProbabilityCalibrator(method).fit(p_fit, y_fit)
+        expected = brier_score_loss(y_eval, fitted.transform(p_eval))
+        assert briers[method] == pytest.approx(expected)
+    assert briers[cal.method] == min(briers.values())
+
+
+def test_select_calibrator_requires_both_eval_arrays():
+    y, raw = _overconfident_sample(n=100)
+    with pytest.raises(ValueError):
+        select_calibrator(y, raw, y_eval=y)
+
+
 def test_calibrator_joblib_roundtrip(tmp_path):
     y, raw = _overconfident_sample()
     cal = select_calibrator(y, raw)[0]
@@ -45,6 +62,11 @@ def test_calibrator_joblib_roundtrip(tmp_path):
     joblib.dump(cal, path)
     loaded = joblib.load(path)
     assert np.allclose(cal.transform(raw[:50]), loaded.transform(raw[:50]))
+
+
+def test_calibrator_rejects_fractional_labels():
+    with pytest.raises(ValueError):
+        ProbabilityCalibrator("sigmoid").fit(np.array([0.2, 0.8]), [0.4, 1.2])
 
 
 def test_calibrator_single_class_raises():

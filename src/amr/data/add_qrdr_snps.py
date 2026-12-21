@@ -16,7 +16,7 @@ Les sites multi-alléliques sont éclatés : chaque ALT devient une feature dist
 avec sa propre annotation protéique.
 
 Exemple :
-    python src/add_qrdr_snps.py \
+    uv run python -m amr.data.add_qrdr_snps \
         --vcf data/raw/Ecoli_AMR_GenotypePhenotype/vcf_files/qrdr/qrdr_non_silent.vcf \
         --csv data/processed/ecoli_ciprofloxacin.csv \
         --out-csv data/processed/ecoli_ciprofloxacin_snp.csv \

@@ -15,20 +15,16 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
+from amr.data.schemas import as_binary_labels, as_probabilities
+
 
 def _validate_binary(
     y_true: Sequence[int] | np.ndarray, proba: Sequence[float] | np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
-    y = np.asarray(y_true).astype(int)
-    p = np.asarray(proba, dtype=float)
-    if y.ndim != 1 or p.ndim != 1 or len(y) != len(p):
+    y = as_binary_labels(y_true, "y_true")
+    p = as_probabilities(proba, "proba")
+    if len(y) != len(p):
         raise ValueError("y_true and proba must be 1D arrays of the same length")
-    if len(y) == 0:
-        raise ValueError("y_true and proba must not be empty")
-    if not set(np.unique(y)) <= {0, 1}:
-        raise ValueError("y_true must contain only binary values (0 or 1)")
-    if len(np.unique(y)) < 2:
-        raise ValueError("y_true must contain both classes")
     return y, p
 
 

@@ -287,7 +287,7 @@ Dans les 8 cas, XGBoost est le modèle retenu.
 
 ### 7.1 Installation
 
-Python 3.12 et les bibliothèques suivantes :
+Python 3.11 et les bibliothèques suivantes :
 
 ```bash
 pip install numpy pandas pyarrow scikit-learn xgboost shap torch matplotlib seaborn joblib jupyter
@@ -300,16 +300,16 @@ Les fichiers de `data/processed/` et les splits ciprofloxacine (`data/splits_snp
 Les splits des 48 antibiotiques ne sont pas versionnés. Il faut les générer une fois, depuis la racine du dépôt :
 
 ```bash
-python src/make_3way_splits_all_snp.py   # crée data/splits_all_snp_3way/
+uv run python -m amr.data.make_3way_splits_all_snp   # crée data/splits_all_snp_3way/
 ```
 
 Pour reconstruire les splits ciprofloxacine (déjà fournis) :
 
 ```bash
-python src/make_3way_splits_snp.py       # crée data/splits_snp_3way/
+uv run python -m amr.data.make_splits       # crée data/splits_snp_3way/
 ```
 
-`src/add_qrdr_snps.py` ajoute les SNP QRDR au tableau du pangénome. Il nécessite les données brutes (fichier VCF) ; voir l'exemple d'utilisation en tête du script.
+`src/amr/data/add_qrdr_snps.py` ajoute les SNP QRDR au tableau du pangénome. Il nécessite les données brutes (fichier VCF) ; voir l'exemple d'utilisation en tête du script.
 
 ### 7.3 Notebooks à exécuter
 
@@ -338,9 +338,11 @@ Projet_ML_and_DL/
 │   ├── all_antibiotic.ipynb                 # extension 48 ATB (+ exports .html / .pdf)
 │   └── exploration_*.ipynb                  # brouillons personnels des membres de l'équipe
 ├── src/
-│   ├── add_qrdr_snps.py                     # extraction des 198 SNP QRDR depuis le VCF
-│   ├── make_3way_splits_snp.py              # découpage ciprofloxacine, groupé par MLST
-│   ├── make_3way_splits_all_snp.py          # découpage 48 ATB, groupé par lignée
+│   ├── amr/
+│   │   └── data/
+│   │       ├── add_qrdr_snps.py             # extraction des 198 SNP QRDR depuis le VCF
+│   │       ├── make_splits.py               # découpage ciprofloxacine, groupé par MLST
+│   │       └── make_3way_splits_all_snp.py  # découpage 48 ATB, groupé par lignée
 │   └── pipeline.py                          # préparation des données + pipeline complet par antibiotique
 ├── slides/
 │   ├── presentation_antibiotiques.qmd       # présentation Quarto (+ export .html)

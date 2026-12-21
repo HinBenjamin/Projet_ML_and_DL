@@ -42,6 +42,20 @@ def test_fisher_used_for_small_expected_counts():
     assert df.loc[0, "p_value"] == pytest.approx(fisher_exact([[2, 98], [0, 100]])[1])
 
 
+def test_fisher_zero_cell_applies_haldane_correction_to_odds_ratio():
+    X = pd.DataFrame({"rare": [1] * 100 + [0] * 100})
+    y = pd.Series([1, 1] + [0] * 98 + [0] * 100)
+    df = run_gwas(X, y)
+    assert df.loc[0, "odds_ratio"] == pytest.approx((2.5 * 100.5) / (98.5 * 0.5))
+
+
+def test_gwas_rejects_fractional_labels():
+    X = pd.DataFrame({"f": [0, 1] * 50})
+    y = pd.Series([0.4] * 50 + [1.2] * 50)
+    with pytest.raises(ValueError):
+        run_gwas(X, y)
+
+
 def test_gwas_single_class_raises():
     with pytest.raises(ValueError):
         run_gwas(pd.DataFrame({"f": [0, 1, 0, 1]}), pd.Series([1, 1, 1, 1]))

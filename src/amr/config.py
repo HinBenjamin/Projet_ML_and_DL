@@ -35,13 +35,13 @@ class ModelsConfig(StrictModel):
 
 
 class GateConfig(StrictModel):
-    min_pr_auc_cv: float
-    max_brier_calibrated_cv: float
-    min_recall_cv: float
+    min_pr_auc_cv: float = Field(ge=0, le=1)
+    max_brier_calibrated_cv: float = Field(ge=0, le=1)
+    min_recall_cv: float = Field(ge=0, le=1)
 
 
 class CalibrationConfig(StrictModel):
-    methods: list[Literal["sigmoid", "isotonic"]]
+    methods: list[Literal["sigmoid", "isotonic"]] = Field(min_length=1)
 
 
 class RegistryConfig(StrictModel):
@@ -51,12 +51,12 @@ class RegistryConfig(StrictModel):
 
 class ServingConfig(StrictModel):
     antibiotic: str
-    explain_top_k: int
+    explain_top_k: int = Field(ge=1)
 
 
 class DriftConfig(StrictModel):
-    psi_threshold: float
-    top_n_features: int
+    psi_threshold: float = Field(gt=0)
+    top_n_features: int = Field(ge=1)
 
 
 class AppConfig(StrictModel):
@@ -64,7 +64,7 @@ class AppConfig(StrictModel):
     paths: PathsConfig
     target: str = "y"
     groups_column: str = "mlst_group"
-    n_features: int
+    n_features: int = Field(ge=1)
     benchmark: BenchmarkConfig
     models: ModelsConfig
     gate: GateConfig

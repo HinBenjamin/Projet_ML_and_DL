@@ -3,11 +3,18 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from amr.config import load_config
 from amr.data.hashing import sha256_file, splits_hash
 from amr.data.loader import load_splits
-from amr.data.schemas import validate_features, validate_labels
+from amr.data.schemas import (
+    as_binary_labels,
+    as_probabilities,
+    validate_features,
+    validate_labels,
+)
 
 CONFIG_PATH = Path("configs/ciprofloxacin.yaml")
 
@@ -67,3 +74,31 @@ def test_splits_hash_detects_change(tmp_path):
     h1 = splits_hash(tmp_path)
     (tmp_path / "X_train.parquet").write_bytes(b"changed")
     assert splits_hash(tmp_path) != h1
+
+
+@given(st.lists(st.integers(0, 1), min_size=2, max_size=30))
+def test_as_binary_labels_validates_and_returns_ints(bits):
+    if len(set(bits)) < 2:
+        with pytest.raises(ValueError):
+            as_binary_labels(bits)
+    else:
+        out = as_binary_labels(bits)
+        assert out.tolist() == bits
+        assert out.dtype.kind == "i"
+
+
+@given(st.lists(st.floats(0, 1, allow_nan=False), min_size=1, max_size=20))
+def test_as_probabilities_accepts_unit_interval(values):
+    assert as_probabilities(values).tolist() == values
+
+
+@given(
+    st.lists(
+        st.tuples(st.integers(0, 1), st.integers(0, 1)),
+        min_size=1,
+        max_size=10,
+    )
+)
+def test_validate_features_accepts_binary_frame(rows):
+    df = pd.DataFrame(rows, columns=["a", "b"])
+    pd.testing.assert_frame_equal(validate_features(df), df)

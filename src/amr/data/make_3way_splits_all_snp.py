@@ -5,7 +5,7 @@ Le fichier ``ecoli_all_snp.parquet`` contient 6 949 génomes, 4 identifiants
 (``souche``, ``lignee``, ``etude``, ``bloc``), 48 phénotypes (-1 = non testé)
 et 34 744 features pangénome + SNP.
 
-Stratégie (identique à ``make_3way_splits_snp.py``, adaptée au multi-label) :
+Stratégie (identique à ``amr.data.make_splits``, adaptée au multi-label) :
 
 - ``StratifiedGroupKFold`` à 6 folds, groupes = ``lignee`` ;
 - la stratification porte sur la **charge de résistance** (nombre
@@ -26,7 +26,7 @@ Sorties (``data/splits_all_snp_3way/``) :
 - ``split_summary.json`` : paramètres, contrôles et statistiques par split.
 
 Exemple :
-    python src/make_3way_splits_all_snp.py
+    uv run python -m amr.data.make_3way_splits_all_snp
 """
 
 from __future__ import annotations

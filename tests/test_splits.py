@@ -18,9 +18,11 @@ def test_committed_splits_have_no_group_overlap():
     assert [len(m) for m in metas.values()] == [4074, 932, 929]
     assert [int(m["y"].sum()) for m in metas.values()] == [975, 156, 154]
     groups = {
-        split: set(m["mlst_group"].astype(str)) - {"unknown"}
-        for split, m in metas.items()
+        split: set(group_labels(m).tolist()) for split, m in metas.items()
     }
     assert groups["train"].isdisjoint(groups["val"])
     assert groups["train"].isdisjoint(groups["test"])
     assert groups["val"].isdisjoint(groups["test"])
+    for split, m in metas.items():
+        y = pd.read_parquet(f"data/splits_snp_3way/y_{split}.parquet")["y"]
+        assert (m["y"].to_numpy() == y.to_numpy()).all()

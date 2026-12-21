@@ -5,6 +5,7 @@ from collections.abc import Sequence
 import numpy as np
 import pandas as pd
 
+from amr.data.schemas import as_binary_labels, as_probabilities
 from amr.evaluation.metrics import binary_metrics
 
 COLUMNS = [
@@ -31,8 +32,8 @@ def subgroup_metrics(
     threshold: float,
     min_size: int = 30,
 ) -> pd.DataFrame:
-    y = np.asarray(y_true).astype(int)
-    p = np.asarray(proba, dtype=float)
+    y = as_binary_labels(y_true, "y_true")
+    p = as_probabilities(proba, "proba")
     group_series = pd.Series(groups).reset_index(drop=True)
     if not len(y) == len(p) == len(group_series):
         raise ValueError("y_true, proba and groups must have the same length")

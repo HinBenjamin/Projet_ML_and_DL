@@ -4,6 +4,7 @@ import pytest
 from sklearn.cross_decomposition import PLSRegression
 from sklearn.decomposition import PCA
 from sklearn.linear_model import LogisticRegression
+from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
@@ -73,7 +74,35 @@ def test_linear_pipeline_additivity_with_reducer(tiny_data, reducer):
     assert np.allclose(values.sum(axis=1) + base, margin, atol=1e-6)
 
 
+def test_tree_local_uses_background(tiny_data):
+    X_train, y_train, X_val, _ = tiny_data
+    model = XGBClassifier(n_estimators=10, max_depth=2, random_state=0).fit(X_train, y_train)
+    row = X_val.iloc[[0]]
+    out1 = explain_local(model, row, background=X_val.iloc[:50], top_k=6)
+    out2 = explain_local(model, row, background=1 - X_val.iloc[:50], top_k=6)
+    s1 = out1.set_index("feature")["shap"]
+    s2 = out2.set_index("feature")["shap"]
+    assert not np.allclose(s1.loc[s2.index].to_numpy(), s2.to_numpy())
+
+
+def test_linear_shap_rejects_reordered_columns(tiny_data):
+    X_train, y_train, X_val, _ = tiny_data
+    pipe = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)).fit(
+        X_train, y_train
+    )
+    with pytest.raises(ValueError, match="columns"):
+        linear_shap_values(pipe, X_val[X_val.columns[::-1]].head(5))
+
+
 def test_unsupported_model_raises(tiny_data):
     _, _, X_val, _ = tiny_data
     with pytest.raises(UnsupportedExplainerError):
         explain_global(object(), X_val)
+
+
+def test_mlp_model_raises(tiny_data):
+    X_train, y_train, X_val, _ = tiny_data
+    model = MLPClassifier(hidden_layer_sizes=(8,), max_iter=500, random_state=0)
+    model.fit(X_train, y_train)
+    with pytest.raises(UnsupportedExplainerError):
+        explain_global(model, X_val)

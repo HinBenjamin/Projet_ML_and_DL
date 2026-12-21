@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import chi2_contingency, fisher_exact
 
-from amr.data.schemas import validate_features
+from amr.data.schemas import as_binary_labels, validate_features
 
 
 def _benjamini_hochberg(p_values: np.ndarray) -> np.ndarray:
@@ -25,13 +25,9 @@ def run_gwas(
     min_expected: float = 5.0,
 ) -> pd.DataFrame:
     validate_features(X)
-    y_arr = np.asarray(y).astype(int)
+    y_arr = as_binary_labels(y, "y")
     if len(X) != len(y_arr):
         raise ValueError(f"X ({len(X)} rows) and y ({len(y_arr)} rows) length mismatch")
-    if not set(np.unique(y_arr)) <= {0, 1}:
-        raise ValueError("y must contain only binary values (0 or 1)")
-    if len(np.unique(y_arr)) < 2:
-        raise ValueError("y must contain both classes")
 
     y_pos = y_arr == 1
     y_neg = ~y_pos

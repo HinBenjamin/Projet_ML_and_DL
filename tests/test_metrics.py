@@ -35,6 +35,18 @@ def test_binary_metrics_single_class_raises():
         binary_metrics([1, 1], [0.2, 0.8])
 
 
+@pytest.mark.parametrize(
+    ("y_bad", "proba"),
+    [
+        ([0.4, 1.2, 0.0], [0.2, 0.8, 0.5]),
+        ([0, 1, 0, 1], [0.2, 0.8, 0.3, 1.5]),
+    ],
+)
+def test_binary_metrics_rejects_invalid_inputs_before_cast(y_bad, proba):
+    with pytest.raises(ValueError):
+        binary_metrics(y_bad, proba)
+
+
 def test_best_threshold_maximizes_f1():
     y = [0, 0, 1, 1]
     proba = [0.1, 0.2, 0.8, 0.9]
