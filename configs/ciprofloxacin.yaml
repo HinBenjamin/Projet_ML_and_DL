@@ -1,0 +1,43 @@
+dataset: ciprofloxacin
+paths:
+  processed: data/processed/ecoli_ciprofloxacin_snp.parquet
+  splits_dir: data/splits_snp_3way
+  predictions_log: logs/predictions.jsonl
+  reports_dir: reports
+target: y
+groups_column: mlst_group
+n_features: 20929
+benchmark:
+  n_splits: 5
+  inner_val_fraction: 0.15
+  seeds: [42, 43, 44]
+  final_seed: 42
+models:
+  lasso: {C: 0.05, max_iter: 5000}
+  pca_lr: {n_components: 50, C: 1.0, max_iter: 5000}
+  pls_lr: {n_components: 10, C: 1.0, max_iter: 5000}
+  random_forest: {}
+  xgboost: {}
+  mlp:
+    hidden_dims: [512, 128, 32]
+    dropout: [0.3, 0.2, 0.0]
+    lr: 0.001
+    weight_decay: 0.0001
+    batch_size: 64
+    max_epochs: 200
+    patience: 15
+gate:
+  min_pr_auc_cv: 0.90
+  max_brier_calibrated_cv: 0.10
+  min_recall_cv: 0.85
+calibration:
+  methods: [sigmoid, isotonic]
+registry:
+  model_name: ciprofloxacin-resistance
+  experiment_name: amr-ciprofloxacin
+serving:
+  antibiotic: ciprofloxacin
+  explain_top_k: 10
+drift:
+  psi_threshold: 0.2
+  top_n_features: 50
