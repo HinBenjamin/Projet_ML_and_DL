@@ -11,9 +11,10 @@ Chaque antibiotique est donc traité comme un problème binaire séparé :
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Any
 
 import joblib
 import numpy as np
@@ -168,8 +169,8 @@ class AntibioticResult:
     best_model_name: str
     best_threshold: float
     best_model: object
-    shap_values: Optional[object] = None
-    feature_importance: Optional[pd.DataFrame] = None
+    shap_values: object | None = None
+    feature_importance: pd.DataFrame | None = None
 
 
 def run_antibiotic_pipeline(
@@ -179,7 +180,7 @@ def run_antibiotic_pipeline(
     threshold_metric: str = "f1",
     compute_shap: bool = True,
     shap_background: int = 1000,
-    save_dir: Optional[Path] = None,
+    save_dir: Path | None = None,
     random_state: int = 42,
     verbose: bool = True,
 ) -> AntibioticResult:
@@ -244,7 +245,7 @@ def run_antibiotic_pipeline(
         ),
     }
 
-    fitted: dict[str, object] = {}
+    fitted: dict[str, Any] = {}
     metrics_val: dict[str, dict[str, float]] = {}
 
     for name in models_to_try:
