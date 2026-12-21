@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+import numpy as np
+import pandas as pd
+
+from amr.evaluation.metrics import binary_metrics
+
+COLUMNS = [
+    "group",
+    "n",
+    "n_positive",
+    "accuracy",
+    "balanced_accuracy",
+    "precision",
+    "recall",
+    "specificity",
+    "f1",
+    "roc_auc",
+    "pr_auc",
+    "brier",
+    "threshold",
+]
+
+
+def subgroup_metrics(
+    y_true: Sequence[int] | np.ndarray,
+    proba: Sequence[float] | np.ndarray,
+    groups: Sequence[object] | pd.Series,
+    threshold: float,
+    min_size: int = 30,
+) -> pd.DataFrame:
+    y = np.asarray(y_true).astype(int)
+    p = np.asarray(proba, dtype=float)
+    group_series = pd.Series(groups).reset_index(drop=True)
+    if not len(y) == len(p) == len(group_series):
+        raise ValueError("y_true, proba and groups must have the same length")
+
+    rows: list[dict[str, object]] = []
+    for group in sorted(group_series.unique().tolist(), key=str):
+        mask = (group_series == group).to_numpy()
+        y_g = y[mask]
+        p_g = p[mask]
+        if len(y_g) < min_size or len(np.unique(y_g)) < 2:
+            continue
+        metrics = binary_metrics(y_g, p_g, threshold=threshold)
+        rows.append(
+            {
+                "group": group,
+                "n": int(len(y_g)),
+                "n_positive": int(y_g.sum()),
+                **metrics,
+            }
+        )
+    if not rows:
+        return pd.DataFrame(columns=COLUMNS)
+    return pd.DataFrame(rows, columns=COLUMNS)
