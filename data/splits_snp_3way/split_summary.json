@@ -1,0 +1,154 @@
+{
+  "source": "data/processed/ecoli_ciprofloxacin_snp.parquet",
+  "out": "data/splits_snp_3way",
+  "n_rows": 5935,
+  "n_features": 20929,
+  "n_snp_features": 198,
+  "n_splits": 6,
+  "seed": 42,
+  "val_fold": 0,
+  "test_fold": 5,
+  "overall_positive_rate": 0.21651221566975568,
+  "target_proportions": {
+    "train": 0.7,
+    "validation": 0.15,
+    "test": 0.15
+  },
+  "splits": {
+    "train": {
+      "n": 4074,
+      "n_positive": 975,
+      "positive_rate": 0.23932253313696614,
+      "n_groups": 520,
+      "n_unknown": 252
+    },
+    "validation": {
+      "n": 932,
+      "n_positive": 156,
+      "positive_rate": 0.16738197424892703,
+      "n_groups": 157,
+      "n_unknown": 78
+    },
+    "test": {
+      "n": 929,
+      "n_positive": 154,
+      "positive_rate": 0.16576964477933262,
+      "n_groups": 151,
+      "n_unknown": 76
+    }
+  },
+  "unknown_handling": "Chaque isolat 'unknown' est traité comme un groupe unique (sra).",
+  "group_integrity": "Aucun groupe MLST connu n'apparaît dans plusieurs splits.",
+  "candidate_fold_pairs": [
+    {
+      "val_fold": 0,
+      "test_fold": 5,
+      "n_train": 4074,
+      "n_val": 932,
+      "n_test": 929,
+      "rate_train": 0.23932253313696614,
+      "rate_val": 0.16738197424892703,
+      "rate_test": 0.16576964477933262,
+      "score": 1.281085720699533
+    },
+    {
+      "val_fold": 5,
+      "test_fold": 0,
+      "n_train": 4074,
+      "n_val": 929,
+      "n_test": 932,
+      "rate_train": 0.23932253313696614,
+      "rate_val": 0.16576964477933262,
+      "rate_test": 0.16738197424892703,
+      "score": 1.281085720699533
+    },
+    {
+      "val_fold": 0,
+      "test_fold": 2,
+      "n_train": 4073,
+      "n_val": 932,
+      "n_test": 930,
+      "rate_train": 0.23938129143137737,
+      "rate_val": 0.16738197424892703,
+      "rate_test": 0.16559139784946236,
+      "score": 1.2841297409288686
+    },
+    {
+      "val_fold": 2,
+      "test_fold": 0,
+      "n_train": 4073,
+      "n_val": 930,
+      "n_test": 932,
+      "rate_train": 0.23938129143137737,
+      "rate_val": 0.16559139784946236,
+      "rate_test": 0.16738197424892703,
+      "score": 1.2841297409288686
+    },
+    {
+      "val_fold": 0,
+      "test_fold": 3,
+      "n_train": 4075,
+      "n_val": 932,
+      "n_test": 928,
+      "rate_train": 0.23950920245398774,
+      "rate_val": 0.16738197424892703,
+      "rate_test": 0.1648706896551724,
+      "score": 1.2912679971248306
+    },
+    {
+      "val_fold": 0,
+      "test_fold": 4,
+      "n_train": 4075,
+      "n_val": 932,
+      "n_test": 928,
+      "rate_train": 0.23950920245398774,
+      "rate_val": 0.16738197424892703,
+      "rate_test": 0.1648706896551724,
+      "score": 1.2912679971248306
+    },
+    {
+      "val_fold": 3,
+      "test_fold": 0,
+      "n_train": 4075,
+      "n_val": 928,
+      "n_test": 932,
+      "rate_train": 0.23950920245398774,
+      "rate_val": 0.1648706896551724,
+      "rate_test": 0.16738197424892703,
+      "score": 1.2912679971248306
+    },
+    {
+      "val_fold": 4,
+      "test_fold": 0,
+      "n_train": 4075,
+      "n_val": 928,
+      "n_test": 932,
+      "rate_train": 0.23950920245398774,
+      "rate_val": 0.1648706896551724,
+      "rate_test": 0.16738197424892703,
+      "score": 1.2912679971248306
+    },
+    {
+      "val_fold": 2,
+      "test_fold": 5,
+      "n_train": 4076,
+      "n_val": 930,
+      "n_test": 929,
+      "rate_train": 0.23969578017664378,
+      "rate_val": 0.16559139784946236,
+      "rate_test": 0.16576964477933262,
+      "score": 1.3013760191179147
+    },
+    {
+      "val_fold": 5,
+      "test_fold": 2,
+      "n_train": 4076,
+      "n_val": 929,
+      "n_test": 930,
+      "rate_train": 0.23969578017664378,
+      "rate_val": 0.16576964477933262,
+      "rate_test": 0.16559139784946236,
+      "score": 1.3013760191179147
+    }
+  ]
+}

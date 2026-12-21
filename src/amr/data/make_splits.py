@@ -14,7 +14,7 @@ Stratégie :
   individuels (un groupe par `sra`), faute d'information de clonalité.
 
 Exemple :
-    python src/make_3way_splits_snp.py
+    python -m amr.data.make_splits
 """
 
 from __future__ import annotations
@@ -28,9 +28,10 @@ import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
 META_COLS = ["sra", "Genome.Name", "mlst_group", "y"]
+TARGET_PROPORTIONS = np.array([0.70, 0.15, 0.15])
 
 
-def _group_labels(df: pd.DataFrame) -> np.ndarray:
+def group_labels(df: pd.DataFrame) -> np.ndarray:
     """Groupe MLST, ou identifiant unique pour les 'unknown'."""
     mlst = df["mlst_group"].astype(str).values
     sra = df["sra"].astype(str).values
@@ -41,7 +42,7 @@ def _best_fold_pair(
     folds: np.ndarray,
     y: np.ndarray,
     n_splits: int,
-    target: np.ndarray = np.array([0.70, 0.15, 0.15]),
+    target: np.ndarray = TARGET_PROPORTIONS,
 ) -> tuple[int, int, pd.DataFrame]:
     """Choisit le couple (fold validation, fold test) le plus équilibré."""
     overall = y.mean()
@@ -57,7 +58,10 @@ def _best_fold_pair(
             sizes = np.array([train_mask.sum(), val_mask.sum(), test_mask.sum()])
             rates = np.array([y[train_mask].mean(), y[val_mask].mean(), y[test_mask].mean()])
             # Priorité au taux de résistance, puis aux proportions.
-            score = 10.0 * np.abs(rates - overall).sum() + 2.0 * np.abs(sizes / len(y) - target).sum()
+            score = (
+                10.0 * np.abs(rates - overall).sum()
+                + 2.0 * np.abs(sizes / len(y) - target).sum()
+            )
             rows.append({
                 "val_fold": val_fold,
                 "test_fold": test_fold,
@@ -90,7 +94,7 @@ def main() -> None:
 
     df = pd.read_parquet(args.data)
     meta = df[META_COLS].copy()
-    groups = _group_labels(meta)
+    groups = group_labels(meta)
     y = meta["y"].to_numpy()
     overall_rate = float(y.mean())
 
