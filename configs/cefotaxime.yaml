@@ -1,0 +1,35 @@
+dataset: cefotaxime
+paths:
+  processed: data/processed/ecoli_cefotaxime_snp.parquet
+  splits_dir: data/splits_cefotaxime_3way
+  predictions_log: logs/predictions_cefotaxime.jsonl
+  reports_dir: reports/cefotaxime
+target: y
+groups_column: mlst_group
+n_features: 30854
+benchmark:
+  n_splits: 5
+  inner_val_fraction: 0.15
+  seeds: [42, 43, 44]
+  final_seed: 42
+models:
+  lasso: {C: 0.05, max_iter: 5000}
+  pca_lr: {n_components: 50, C: 1.0, max_iter: 5000}
+  pls_lr: {n_components: 10, C: 1.0, max_iter: 5000}
+  random_forest: {}
+  xgboost: {}
+gate:
+  min_pr_auc_cv: 0.90
+  max_brier_calibrated_cv: 0.10
+  min_recall_cv: 0.85
+calibration:
+  methods: [sigmoid, isotonic]
+registry:
+  model_name: cefotaxime-resistance
+  experiment_name: amr-cefotaxime
+serving:
+  antibiotic: cefotaxime
+  explain_top_k: 10
+drift:
+  psi_threshold: 0.2
+  top_n_features: 50
