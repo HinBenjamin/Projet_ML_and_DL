@@ -29,6 +29,11 @@ def _isolated_mlflow(tmp_path: Path) -> Iterator[None]:
     uri = f"sqlite:///{tmp_path / 'mlflow.db'}"
     mlflow.set_tracking_uri(uri)
     mlflow.set_registry_uri(uri)
+    experiment_name = load_config(CONFIG_PATH).registry.experiment_name
+    mlflow.create_experiment(
+        experiment_name,
+        artifact_location=(tmp_path / "artifacts").as_uri(),
+    )
     yield
     mlflow.set_tracking_uri(old_tracking)
     mlflow.set_registry_uri(old_registry)
