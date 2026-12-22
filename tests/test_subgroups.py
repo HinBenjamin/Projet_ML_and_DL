@@ -16,6 +16,21 @@ def test_subgroup_metrics_excludes_small_and_single_class_groups():
     assert "pr_auc" in df.columns and "recall" in df.columns
 
 
+def test_subgroup_metrics_excludes_groups_with_too_few_positives():
+    # ST127-like lineage: plenty of isolates, a single resistant one.
+    groups = pd.Series(["big"] * 160 + ["balanced"] * 40)
+    y = pd.Series([1] + [0] * 159 + [0, 1] * 20)
+    proba = np.where(y == 1, 0.8, 0.2)
+    df = subgroup_metrics(y, proba, groups, threshold=0.5, min_size=30)
+    assert list(df["group"]) == ["balanced"]
+    # Lowering the floor brings it back, with its metrics flagged as thin.
+    thin = subgroup_metrics(
+        y, proba, groups, threshold=0.5, min_size=30, min_per_class=1
+    )
+    assert set(thin["group"]) == {"big", "balanced"}
+    assert int(thin.loc[thin["group"] == "big", "n_positive"].iloc[0]) == 1
+
+
 def test_subgroup_metrics_rejects_invalid_proba():
     groups = pd.Series(["A"] * 30)
     y = pd.Series([0, 1] * 15)

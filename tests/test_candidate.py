@@ -69,7 +69,8 @@ def _splits() -> Splits:
     return Splits(
         train=_part(150, 5, "train_g", 0, index_offset=1000, n_groups=10),
         val=_part(60, 5, "val_g", 1, index_offset=2000, n_groups=2),
-        test=_part(60, 5, "test_g", 2, index_offset=3000, n_groups=2),
+        # Enough rows per group to clear subgroup_metrics' min_per_class floor.
+        test=_part(160, 5, "test_g", 2, index_offset=3000, n_groups=2),
     )
 
 

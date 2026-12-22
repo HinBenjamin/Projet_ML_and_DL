@@ -20,6 +20,7 @@ from amr.gwas.association import run_gwas
 from amr.gwas.report import write_gwas_report
 from amr.registry import log_benchmark, log_candidate
 from amr.registry.mlflow_utils import dataset_sha256, split_sha256
+from amr.registry.promote import PromotionError, promote_candidate
 
 app = typer.Typer(help="AMR Intelligence Platform CLI")
 
@@ -132,6 +133,36 @@ def benchmark(
     typer.echo(f"Winner: {winner} (calibration={result.calibration_method})")
     typer.echo(f"Benchmark run: {benchmark_run_id}")
     typer.echo(f"Candidate run: {candidate_run_id} | model version: {version}")
+
+
+@app.command("promote")
+def promote(
+    run_id: Annotated[str, typer.Option("--run-id", "-r")],
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/ciprofloxacin.yaml"
+    ),
+    tracking_uri: Annotated[str | None, typer.Option("--tracking-uri")] = None,
+    alias: Annotated[str, typer.Option("--alias")] = "production",
+) -> None:
+    """Promote a candidate run to `--alias` if its CV metrics clear the gate."""
+    cfg = load_config(config)
+    if tracking_uri:
+        mlflow.set_tracking_uri(tracking_uri)
+        mlflow.set_registry_uri(tracking_uri)
+    try:
+        result = promote_candidate(run_id, cfg, alias=alias)
+    except PromotionError as exc:
+        typer.echo(f"Promotion refused: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(result.gate.summary())
+    if not result.promoted:
+        typer.echo(
+            f"Gate failed on {len(result.gate.failures)} check(s): "
+            f"alias {alias!r} unchanged",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+    typer.echo(f"Promoted {cfg.registry.model_name} version {result.version} to {alias}")
 
 
 @app.command("gwas-report")
