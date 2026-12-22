@@ -259,3 +259,110 @@ def test_cli_promote_exits_nonzero_when_run_is_not_a_candidate(
     )
     assert result.exit_code == 1
     assert "Promotion refused" in result.output
+
+
+def _bundle(threshold: float = 0.5) -> Any:
+    import numpy as np
+    from sklearn.linear_model import LogisticRegression
+
+    from amr.benchmark.candidate import Candidate
+    from amr.evaluation.calibration import ProbabilityCalibrator
+    from amr.serving.bundle import ProductionBundle
+
+    X = pd.DataFrame({"f0": [0, 1, 0, 1], "f1": [0, 1, 1, 0]})
+    y = np.array([0, 1, 0, 1])
+    model = LogisticRegression(max_iter=1000).fit(X, y)
+    calibrator = ProbabilityCalibrator("sigmoid").fit(model.predict_proba(X)[:, 1], y)
+    candidate = Candidate(
+        family="lasso",
+        seed=42,
+        calibration_method="sigmoid",
+        model=model,
+        calibrator=calibrator,
+        threshold=threshold,
+        feature_schema=["f0", "f1"],
+        val_metrics={},
+        test_metrics={},
+        test_ci={},
+        subgroups=pd.DataFrame(),
+        shap_global=pd.DataFrame(),
+        config_hash="c" * 64,
+        dataset_sha256="d" * 64,
+        split_sha256="s" * 64,
+    )
+    return ProductionBundle(
+        candidate=candidate,
+        model_name="ciprofloxacin-resistance",
+        version=2,
+        alias="production",
+        run_id="run-1",
+    )
+
+
+def test_cli_predict_reports_probability_and_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = _config_file(tmp_path)
+    mutations = tmp_path / "isolate.txt"
+    mutations.write_text("f0\n", encoding="utf-8")
+    monkeypatch.setattr(
+        cli_module, "load_production_bundle", lambda cfg, alias="production": _bundle()
+    )
+    result = runner.invoke(
+        app, ["predict", "--input", str(mutations), "--config", str(config_path)]
+    )
+    assert result.exit_code == 0, result.output
+    assert "Probability of resistance:" in result.output
+    assert "ciprofloxacin-resistance v2" in result.output
+
+
+def test_cli_predict_refuses_mutations_outside_the_schema(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = _config_file(tmp_path)
+    mutations = tmp_path / "isolate.txt"
+    mutations.write_text("f0\nnot_in_schema\n", encoding="utf-8")
+    monkeypatch.setattr(
+        cli_module, "load_production_bundle", lambda cfg, alias="production": _bundle()
+    )
+    result = runner.invoke(
+        app, ["predict", "--input", str(mutations), "--config", str(config_path)]
+    )
+    assert result.exit_code == 1
+    assert "absent from the model schema" in result.output
+
+
+def test_cli_predict_refuses_a_missing_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = _config_file(tmp_path)
+    result = runner.invoke(
+        app,
+        ["predict", "--input", str(tmp_path / "nope.txt"), "--config", str(config_path)],
+    )
+    assert result.exit_code == 1
+    assert "Prediction failed" in result.output
+
+
+def test_cli_serve_passes_host_and_port_to_uvicorn(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import uvicorn
+
+    import amr.serving.app as app_module
+
+    config_path = _config_file(tmp_path)
+    calls: dict[str, Any] = {}
+
+    monkeypatch.setattr(
+        app_module, "load_production_bundle", lambda cfg, alias="production": _bundle()
+    )
+    monkeypatch.setattr(
+        uvicorn, "run", lambda api, host, port: calls.update(host=host, port=port)
+    )
+    result = runner.invoke(
+        app,
+        ["serve", "--config", str(config_path), "--host", "0.0.0.0", "--port", "9123"],
+    )
+    assert result.exit_code == 0, result.output
+    assert calls == {"host": "0.0.0.0", "port": 9123}

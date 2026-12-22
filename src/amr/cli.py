@@ -21,6 +21,9 @@ from amr.gwas.report import write_gwas_report
 from amr.registry import log_benchmark, log_candidate
 from amr.registry.mlflow_utils import dataset_sha256, split_sha256
 from amr.registry.promote import PromotionError, promote_candidate
+from amr.serving.bundle import BundleError, load_production_bundle
+from amr.serving.ingest import IngestError, read_mutation_list, unknown_features
+from amr.serving.schemas import features_to_frame
 
 app = typer.Typer(help="AMR Intelligence Platform CLI")
 
@@ -163,6 +166,65 @@ def promote(
         )
         raise typer.Exit(code=1)
     typer.echo(f"Promoted {cfg.registry.model_name} version {result.version} to {alias}")
+
+
+@app.command("predict")
+def predict(
+    input_path: Annotated[Path, typer.Option("--input", "-i")],
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/ciprofloxacin.yaml"
+    ),
+    alias: Annotated[str, typer.Option("--alias")] = "production",
+) -> None:
+    """Predict resistance for one isolate from a file of mutation names."""
+    cfg = load_config(config)
+    try:
+        features = read_mutation_list(input_path)
+        bundle = load_production_bundle(cfg, alias=alias)
+    except (IngestError, BundleError) as exc:
+        typer.echo(f"Prediction failed: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    unknown = unknown_features(features, bundle.feature_schema)
+    if unknown:
+        typer.echo(
+            f"{len(unknown)} mutation(s) absent from the model schema, "
+            f"first: {unknown[:5]}",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    frame = features_to_frame(features, bundle.feature_schema)
+    probability = float(bundle.candidate.predict_proba(frame)[0])
+    label = int(probability >= bundle.threshold)
+    typer.echo(f"Mutations recognised: {len(features)}")
+    typer.echo(f"Probability of resistance: {probability:.4f}")
+    typer.echo(f"Threshold: {bundle.threshold:.4f}")
+    typer.echo(f"Prediction: {'resistant' if label else 'susceptible'}")
+    typer.echo(f"Model: {bundle.model_name} v{bundle.version} ({alias})")
+
+
+@app.command("serve")
+def serve(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/ciprofloxacin.yaml"
+    ),
+    host: Annotated[str, typer.Option("--host")] = "127.0.0.1",
+    port: Annotated[int, typer.Option("--port")] = 8000,
+    alias: Annotated[str, typer.Option("--alias")] = "production",
+) -> None:
+    """Serve the production model over HTTP."""
+    import uvicorn
+
+    from amr.serving.app import create_app
+
+    cfg = load_config(config)
+    try:
+        api = create_app(cfg, alias=alias)
+    except BundleError as exc:
+        typer.echo(f"Cannot start: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    uvicorn.run(api, host=host, port=port)
 
 
 @app.command("gwas-report")
