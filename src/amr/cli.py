@@ -8,6 +8,7 @@ import pandas as pd
 import typer
 
 from amr.benchmark import (
+    baseline_gap,
     run_benchmark,
     save_candidate,
     select_winner,
@@ -48,9 +49,7 @@ def _write_report(reports_dir: Path, text: str) -> Path:
 
 @app.command("validate-data")
 def validate_data(
-    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
-        "configs/ciprofloxacin.yaml"
-    ),
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/ciprofloxacin.yaml"),
     input_path: Annotated[Path | None, typer.Option("--input", "-i")] = None,
 ) -> None:
     """Validate configured splits or an imported CSV/Parquet feature table."""
@@ -95,17 +94,20 @@ def validate_data(
             else:
                 raise ValueError("--input must be a .csv or .parquet file")
             validate_features(frame)
-            report = "\n".join(
-                [
-                    "# Data validation report",
-                    "",
-                    f"- Source: `{input_path}`",
-                    f"- Rows: {len(frame)}",
-                    f"- Features: {frame.shape[1]}",
-                    f"- Missing values: {int(frame.isna().sum().sum())}",
-                    "- Binary features: yes",
-                ]
-            ) + "\n"
+            report = (
+                "\n".join(
+                    [
+                        "# Data validation report",
+                        "",
+                        f"- Source: `{input_path}`",
+                        f"- Rows: {len(frame)}",
+                        f"- Features: {frame.shape[1]}",
+                        f"- Missing values: {int(frame.isna().sum().sum())}",
+                        "- Binary features: yes",
+                    ]
+                )
+                + "\n"
+            )
             typer.echo(f"Validated {len(frame)} rows x {frame.shape[1]} features")
         out = _write_report(reports_dir, report)
         typer.echo(f"Report written to {out}")
@@ -116,9 +118,7 @@ def validate_data(
 
 @app.command("benchmark")
 def benchmark(
-    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
-        "configs/ciprofloxacin.yaml"
-    ),
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/ciprofloxacin.yaml"),
     tracking_uri: Annotated[str | None, typer.Option("--tracking-uri")] = None,
 ) -> None:
     """Run nested grouped CV, train the candidate, and log everything to MLflow."""
@@ -136,15 +136,21 @@ def benchmark(
         calibration_method=result.calibration_method,
     )
     benchmark_run_id = log_benchmark(cfg, result, config_path=config)
-    candidate_run_id, version = log_candidate(
-        cfg, candidate, benchmark_run_id=benchmark_run_id
-    )
+    candidate_run_id, version = log_candidate(cfg, candidate, benchmark_run_id=benchmark_run_id)
     reports_dir = Path(cfg.paths.reports_dir)
     reports_dir.mkdir(parents=True, exist_ok=True)
     result.summary.to_csv(reports_dir / "benchmark_summary.csv", index=False)
     result.folds.to_csv(reports_dir / "benchmark_folds.csv", index=False)
     save_candidate(candidate, reports_dir / "candidate.joblib")
     typer.echo(f"Winner: {winner} (calibration={result.calibration_method})")
+    gap = baseline_gap(result)
+    if gap is not None:
+        _, best, baseline = gap
+        verdict = "earns its place" if best - baseline >= 0.02 else "EARNS NOTHING"
+        typer.echo(
+            f"Baseline (depth-2 tree): {baseline:.4f} PR-AUC vs {best:.4f} "
+            f"-> {best - baseline:+.4f}, the learned model {verdict}"
+        )
     typer.echo(f"Benchmark run: {benchmark_run_id}")
     typer.echo(f"Candidate run: {candidate_run_id} | model version: {version}")
 
@@ -152,9 +158,7 @@ def benchmark(
 @app.command("promote")
 def promote(
     run_id: Annotated[str, typer.Option("--run-id", "-r")],
-    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
-        "configs/ciprofloxacin.yaml"
-    ),
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/ciprofloxacin.yaml"),
     tracking_uri: Annotated[str | None, typer.Option("--tracking-uri")] = None,
     alias: Annotated[str, typer.Option("--alias")] = "production",
 ) -> None:
@@ -171,8 +175,7 @@ def promote(
     typer.echo(result.gate.summary())
     if not result.promoted:
         typer.echo(
-            f"Gate failed on {len(result.gate.failures)} check(s): "
-            f"alias {alias!r} unchanged",
+            f"Gate failed on {len(result.gate.failures)} check(s): alias {alias!r} unchanged",
             err=True,
         )
         raise typer.Exit(code=1)
@@ -182,9 +185,7 @@ def promote(
 @app.command("predict")
 def predict(
     input_path: Annotated[Path, typer.Option("--input", "-i")],
-    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
-        "configs/ciprofloxacin.yaml"
-    ),
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/ciprofloxacin.yaml"),
     alias: Annotated[str, typer.Option("--alias")] = "production",
 ) -> None:
     """Predict resistance for one isolate from a file of mutation names."""
@@ -199,8 +200,7 @@ def predict(
     unknown = unknown_features(features, bundle.feature_schema)
     if unknown:
         typer.echo(
-            f"{len(unknown)} mutation(s) absent from the model schema, "
-            f"first: {unknown[:5]}",
+            f"{len(unknown)} mutation(s) absent from the model schema, first: {unknown[:5]}",
             err=True,
         )
         raise typer.Exit(code=1)
@@ -217,9 +217,7 @@ def predict(
 
 @app.command("serve")
 def serve(
-    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
-        "configs/ciprofloxacin.yaml"
-    ),
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/ciprofloxacin.yaml"),
     host: Annotated[str, typer.Option("--host")] = "127.0.0.1",
     port: Annotated[int, typer.Option("--port")] = 8000,
     alias: Annotated[str, typer.Option("--alias")] = "production",
@@ -240,9 +238,7 @@ def serve(
 
 @app.command("drift-report")
 def drift_report(
-    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
-        "configs/ciprofloxacin.yaml"
-    ),
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/ciprofloxacin.yaml"),
     alias: Annotated[str, typer.Option("--alias")] = "production",
 ) -> None:
     """Compare served predictions against the training reference."""
@@ -278,8 +274,7 @@ def drift_report(
 
     paths = write_drift_report(report, cfg.paths.reports_dir)
     typer.echo(
-        f"{report.n_records} prediction(s) against {report.n_monitored} "
-        f"monitored mutation(s)"
+        f"{report.n_records} prediction(s) against {report.n_monitored} monitored mutation(s)"
     )
     if report.score_ks is not None:
         typer.echo(f"Score KS: {report.score_ks:.4f} (p={report.score_p_value:.4g})")
@@ -292,9 +287,7 @@ def drift_report(
 
 @app.command("gwas-report")
 def gwas_report(
-    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
-        "configs/ciprofloxacin.yaml"
-    ),
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/ciprofloxacin.yaml"),
 ) -> None:
     """Run train-only GWAS and write CSV/Manhattan/top20 report artifacts."""
     cfg = load_config(config)
@@ -302,10 +295,7 @@ def gwas_report(
     results = run_gwas(splits.train.X, splits.train.y)
     out = write_gwas_report(results, Path(cfg.paths.reports_dir))
     top = results.sort_values("p_value", kind="mergesort").iloc[0]
-    typer.echo(
-        f"Top hit: {top['feature']} (OR={top['odds_ratio']:.3g}, "
-        f"p={top['p_value']:.3g})"
-    )
+    typer.echo(f"Top hit: {top['feature']} (OR={top['odds_ratio']:.3g}, p={top['p_value']:.3g})")
     typer.echo(f"GWAS report written to {out}")
 
 

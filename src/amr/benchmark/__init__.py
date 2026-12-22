@@ -1,5 +1,6 @@
 from amr.benchmark.candidate import (
     Candidate,
+    baseline_gap,
     load_candidate,
     save_candidate,
     select_winner,
@@ -17,6 +18,7 @@ __all__ = [
     "METRIC_NAMES",
     "BenchmarkResult",
     "Candidate",
+    "baseline_gap",
     "inner_grouped_split",
     "load_candidate",
     "outer_grouped_splits",

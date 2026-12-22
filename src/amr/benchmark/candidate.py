@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -29,7 +30,7 @@ from amr.evaluation.calibration import (
 from amr.evaluation.metrics import best_threshold, binary_metrics
 from amr.evaluation.subgroups import subgroup_metrics
 from amr.explain.shap_explainer import UnsupportedExplainerError, explain_global
-from amr.models import FAMILIES, make_model
+from amr.models import BASELINE_FAMILY, FAMILIES, make_model
 
 SHAP_COLUMNS = ["feature", "mean_abs_shap"]
 
@@ -62,11 +63,39 @@ class Candidate:
         return (self.predict_proba(X) >= self.threshold).astype(int)
 
 
+def baseline_gap(result: BenchmarkResult) -> tuple[str, float, float] | None:
+    """(winner, winner PR-AUC, baseline PR-AUC), or None without a baseline.
+
+    The benchmark only ever compared learned models against each other. On
+    ciprofloxacin a depth-2 tree reproduces the whole pipeline, so without this
+    comparison a run looks like a success when it has earned nothing.
+    """
+    means = result.summary.groupby("family")["pr_auc_mean"].mean()
+    if BASELINE_FAMILY not in means.index:
+        return None
+    candidates = means.drop(labels=[BASELINE_FAMILY])
+    if candidates.empty:
+        return None
+    return str(candidates.idxmax()), float(candidates.max()), float(means[BASELINE_FAMILY])
+
+
 def select_winner(result: BenchmarkResult) -> str:
     if result.summary.empty:
         raise ValueError("Benchmark summary is empty")
     means = result.summary.groupby("family")["pr_auc_mean"].mean()
-    return str(means.idxmax())
+    candidates = means.drop(labels=[BASELINE_FAMILY], errors="ignore")
+    if candidates.empty:
+        raise ValueError("Benchmark summary holds only the baseline family")
+    winner = str(candidates.idxmax())
+    baseline = means.get(BASELINE_FAMILY)
+    if baseline is not None and baseline >= candidates.max():
+        warnings.warn(
+            f"A depth-2 decision tree scores {baseline:.4f} PR-AUC against "
+            f"{candidates.max():.4f} for {winner}: the learned model earns "
+            "nothing on this dataset. Prefer the rule over the pipeline.",
+            stacklevel=2,
+        )
+    return winner
 
 
 def _fit_final_model(
@@ -109,14 +138,10 @@ def train_candidate(
     test_metrics = binary_metrics(y_test, calibrated_test, threshold)
 
     def _f1(y: np.ndarray, p: np.ndarray) -> float:
-        return float(
-            f1_score(y, (p >= threshold).astype(int), zero_division=0)
-        )
+        return float(f1_score(y, (p >= threshold).astype(int), zero_division=0))
 
     def _recall(y: np.ndarray, p: np.ndarray) -> float:
-        return float(
-            recall_score(y, (p >= threshold).astype(int), zero_division=0)
-        )
+        return float(recall_score(y, (p >= threshold).astype(int), zero_division=0))
 
     ci_functions: dict[str, Any] = {
         "pr_auc": average_precision_score,
@@ -126,9 +151,7 @@ def train_candidate(
         "recall": _recall,
     }
     test_ci = {
-        name: bootstrap_ci(
-            y_test, calibrated_test, fn, n_resamples=1000, seed=seed
-        )
+        name: bootstrap_ci(y_test, calibrated_test, fn, n_resamples=1000, seed=seed)
         for name, fn in ci_functions.items()
     }
 

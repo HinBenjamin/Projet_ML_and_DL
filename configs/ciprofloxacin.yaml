@@ -18,6 +18,7 @@ models:
   pls_lr: {n_components: 10, C: 1.0, max_iter: 5000}
   random_forest: {}
   xgboost: {}
+  baseline_tree: {max_depth: 2}
 gate:
   min_pr_auc_cv: 0.90
   max_brier_calibrated_cv: 0.10

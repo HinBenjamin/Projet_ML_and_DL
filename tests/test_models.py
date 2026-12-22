@@ -32,6 +32,7 @@ def test_families_constant() -> None:
         "pls_lr",
         "random_forest",
         "xgboost",
+        "baseline_tree",
     }
     assert STOCHASTIC_FAMILIES == {"random_forest", "xgboost"}
 
@@ -76,3 +77,14 @@ def test_unfitted_model_refuses_to_predict() -> None:
     X, _ = _data()
     with pytest.raises(NotFittedError):
         make_model("lasso", {}, seed=42).predict_proba(X)
+
+
+def test_baseline_tree_is_a_family_but_never_a_candidate() -> None:
+    from sklearn.tree import DecisionTreeClassifier
+
+    from amr.models import BASELINE_FAMILY, FAMILIES
+
+    assert BASELINE_FAMILY in FAMILIES
+    model = make_model(BASELINE_FAMILY, {"max_depth": 2}, seed=42)
+    assert isinstance(model, DecisionTreeClassifier)
+    assert model.max_depth == 2

@@ -31,6 +31,7 @@ class ModelsConfig(StrictModel):
     pls_lr: dict[str, Any]
     random_forest: dict[str, Any]
     xgboost: dict[str, Any]
+    baseline_tree: dict[str, Any] = Field(default_factory=lambda: {"max_depth": 2})
 
 
 class GateConfig(StrictModel):

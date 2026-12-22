@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -10,6 +12,7 @@ import pytest
 import amr.benchmark.candidate as candidate_module
 from amr.benchmark import (
     BenchmarkResult,
+    baseline_gap,
     load_candidate,
     save_candidate,
     select_winner,
@@ -186,3 +189,51 @@ def test_predict_proba_rejects_reordered_columns() -> None:
     )
     with pytest.raises(ValueError, match="feature_schema"):
         candidate.predict_proba(splits.val.X[list(reversed(splits.val.X.columns))])
+
+
+def _summary(**pr_auc_by_family: float) -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            {"family": family, "pr_auc_mean": value}
+            for family, value in pr_auc_by_family.items()
+        ]
+    )
+
+
+def _result(summary: pd.DataFrame) -> Any:
+    return SimpleNamespace(summary=summary)
+
+
+def test_select_winner_never_returns_the_baseline() -> None:
+    # The tree wins on score and must still not be promoted.
+    winner = select_winner(_result(_summary(lasso=0.70, baseline_tree=0.95)))
+    assert winner == "lasso"
+
+
+def test_select_winner_warns_when_the_baseline_wins() -> None:
+    with pytest.warns(UserWarning, match="earns nothing"):
+        select_winner(_result(_summary(lasso=0.70, baseline_tree=0.95)))
+
+
+def test_select_winner_is_quiet_when_the_model_earns_its_place() -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert select_winner(_result(_summary(lasso=0.95, baseline_tree=0.40))) == "lasso"
+
+
+def test_select_winner_still_works_without_a_baseline() -> None:
+    assert select_winner(_result(_summary(lasso=0.80, xgboost=0.90))) == "xgboost"
+
+
+def test_select_winner_refuses_a_baseline_only_summary() -> None:
+    with pytest.raises(ValueError, match="only the baseline"):
+        select_winner(_result(_summary(baseline_tree=0.95)))
+
+
+def test_baseline_gap_reports_winner_and_baseline() -> None:
+    gap = baseline_gap(_result(_summary(lasso=0.80, xgboost=0.90, baseline_tree=0.40)))
+    assert gap == ("xgboost", 0.90, 0.40)
+
+
+def test_baseline_gap_is_none_without_a_baseline() -> None:
+    assert baseline_gap(_result(_summary(lasso=0.80))) is None
