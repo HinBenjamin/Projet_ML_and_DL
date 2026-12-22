@@ -13,12 +13,7 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 # Dependencies first: they change far less often than the source.
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
-# CPU-only torch first: the default wheel drags in ~2 GB of CUDA that a model
-# server running a calibrated linear model never touches. The second install
-# then sees torch as satisfied.
-RUN uv pip install --system --no-cache torch \
-        --index-url https://download.pytorch.org/whl/cpu \
-    && uv pip install --system --no-cache .
+RUN uv pip install --system --no-cache .
 
 COPY configs ./configs
 

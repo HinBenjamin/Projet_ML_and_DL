@@ -12,10 +12,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
-from amr.models.mlp import TorchMLPClassifier
-
-FAMILIES = ("lasso", "pca_lr", "pls_lr", "random_forest", "xgboost", "mlp")
-STOCHASTIC_FAMILIES = frozenset({"random_forest", "xgboost", "mlp"})
+FAMILIES = ("lasso", "pca_lr", "pls_lr", "random_forest", "xgboost")
+STOCHASTIC_FAMILIES = frozenset({"random_forest", "xgboost"})
 
 _DEFAULTS: dict[str, dict[str, Any]] = {
     "lasso": {"C": 0.05, "max_iter": 5000},
@@ -23,15 +21,6 @@ _DEFAULTS: dict[str, dict[str, Any]] = {
     "pls_lr": {"n_components": 10, "C": 1.0, "max_iter": 5000},
     "random_forest": {},
     "xgboost": {},
-    "mlp": {
-        "hidden_dims": [512, 128, 32],
-        "dropout": [0.3, 0.2, 0.0],
-        "lr": 1e-3,
-        "weight_decay": 1e-4,
-        "batch_size": 64,
-        "max_epochs": 200,
-        "patience": 15,
-    },
 }
 
 
@@ -108,10 +97,5 @@ def make_model(
             ]
         )
     if family == "random_forest":
-        kwargs = {"random_state": seed, "n_jobs": -1, **merged}
-        return RandomForestClassifier(**kwargs)
-    if family == "xgboost":
-        kwargs = {"random_state": seed, "n_jobs": -1, **merged}
-        return XGBClassifier(**kwargs)
-    kwargs = {"random_state": seed, **merged}
-    return TorchMLPClassifier(**kwargs)
+        return RandomForestClassifier(**{"random_state": seed, "n_jobs": -1, **merged})
+    return XGBClassifier(**{"random_state": seed, "n_jobs": -1, **merged})

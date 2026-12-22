@@ -61,23 +61,6 @@ def inner_grouped_split(
     return np.asarray(fit_idx), np.asarray(val_idx)
 
 
-def _fit_model(
-    family: str,
-    params: dict[str, Any],
-    seed: int,
-    X_fit: pd.DataFrame,
-    y_fit: np.ndarray,
-    X_inner: pd.DataFrame,
-    y_inner: np.ndarray,
-) -> Any:
-    model = make_model(family, params, seed=seed)
-    if family == "mlp":
-        model.fit(X_fit, y_fit, eval_set=(X_inner, y_inner))
-    else:
-        model.fit(X_fit, y_fit)
-    return model
-
-
 def run_benchmark(
     config: AppConfig,
     splits: Splits,
@@ -124,9 +107,8 @@ def run_benchmark(
                 X_outer = X.iloc[outer_test_idx]
                 y_outer = y[outer_test_idx]
 
-                model = _fit_model(
-                    family, params, int(seed), X_fit, y_fit, X_inner, y_inner
-                )
+                model = make_model(family, params, seed=int(seed))
+                model.fit(X_fit, y_fit)
                 proba_inner = model.predict_proba(X_inner)[:, 1]
                 proba_outer = model.predict_proba(X_outer)[:, 1]
 

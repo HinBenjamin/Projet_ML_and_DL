@@ -31,7 +31,6 @@ class ModelsConfig(StrictModel):
     pls_lr: dict[str, Any]
     random_forest: dict[str, Any]
     xgboost: dict[str, Any]
-    mlp: dict[str, Any]
 
 
 class GateConfig(StrictModel):

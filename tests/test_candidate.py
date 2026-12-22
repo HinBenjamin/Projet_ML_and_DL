@@ -17,11 +17,12 @@ from amr.benchmark import (
 )
 from amr.config import AppConfig, load_config
 from amr.data.loader import SplitData, Splits
+from amr.explain.shap_explainer import UnsupportedExplainerError
 
 CONFIG_PATH = Path("configs/ciprofloxacin.yaml")
 
 
-def _config(mlp_small: bool = False) -> AppConfig:
+def _config() -> AppConfig:
     data = load_config(CONFIG_PATH).model_dump()
     data["benchmark"].update(
         {
@@ -32,14 +33,6 @@ def _config(mlp_small: bool = False) -> AppConfig:
         }
     )
     data["models"]["random_forest"] = {"n_estimators": 10}
-    if mlp_small:
-        data["models"]["mlp"] = {
-            "hidden_dims": [8],
-            "dropout": [0.0],
-            "max_epochs": 2,
-            "patience": 2,
-            "batch_size": 32,
-        }
     return AppConfig.model_validate(data)
 
 
@@ -168,10 +161,18 @@ def test_save_and_load_candidate_roundtrip(tmp_path: Path) -> None:
     assert np.array_equal(candidate.predict(splits.val.X), loaded.predict(splits.val.X))
 
 
-def test_mlp_candidate_handles_unsupported_shap() -> None:
+def test_candidate_survives_a_model_without_an_explainer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Every configured family is explainable since the MLP was dropped, so the
+    # fallback is reached only by a model explain_global cannot handle.
+    def unsupported(*args: object, **kwargs: object) -> object:
+        raise UnsupportedExplainerError("no explainer")
+
+    monkeypatch.setattr(candidate_module, "explain_global", unsupported)
     splits = _splits()
     candidate = train_candidate(
-        _config(mlp_small=True), splits, family="mlp", calibration_method="sigmoid"
+        _config(), splits, family="lasso", calibration_method="sigmoid"
     )
     assert candidate.shap_global.empty
     assert list(candidate.shap_global.columns) == ["feature", "mean_abs_shap"]

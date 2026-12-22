@@ -14,7 +14,7 @@ from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
 UNSUPPORTED_MESSAGE = "Model family has no supported SHAP explainer"
-# shortcut: MLP serving models are rejected until a KernelExplainer is added (spec 6.5)
+# Every configured family is explainable; this guards callers passing anything else.
 
 
 class UnsupportedExplainerError(Exception):

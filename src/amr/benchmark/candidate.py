@@ -16,7 +16,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from amr.benchmark.cv import BenchmarkResult, inner_grouped_split
+from amr.benchmark.cv import BenchmarkResult
 from amr.config import AppConfig
 from amr.data.hashing import sha256_file, splits_hash
 from amr.data.loader import Splits
@@ -75,23 +75,8 @@ def _fit_final_model(
     family: str,
 ) -> Any:
     params = dict(getattr(config.models, family))
-    seed = config.benchmark.final_seed
-    train = splits.train
-    model = make_model(family, params, seed=seed)
-    if family == "mlp":
-        fit_idx, inner_idx = inner_grouped_split(
-            train.y.to_numpy(),
-            train.groups.to_numpy(),
-            config.benchmark.inner_val_fraction,
-            seed,
-        )
-        X_fit = train.X.iloc[fit_idx]
-        y_fit = train.y.to_numpy()[fit_idx]
-        X_inner = train.X.iloc[inner_idx]
-        y_inner = train.y.to_numpy()[inner_idx]
-        model.fit(X_fit, y_fit, eval_set=(X_inner, y_inner))
-    else:
-        model.fit(train.X, train.y.to_numpy())
+    model = make_model(family, params, seed=config.benchmark.final_seed)
+    model.fit(splits.train.X, splits.train.y.to_numpy())
     return model
 
 

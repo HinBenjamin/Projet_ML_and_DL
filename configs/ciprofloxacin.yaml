@@ -18,14 +18,6 @@ models:
   pls_lr: {n_components: 10, C: 1.0, max_iter: 5000}
   random_forest: {}
   xgboost: {}
-  mlp:
-    hidden_dims: [512, 128, 32]
-    dropout: [0.3, 0.2, 0.0]
-    lr: 0.001
-    weight_decay: 0.0001
-    batch_size: 64
-    max_epochs: 200
-    patience: 15
 gate:
   min_pr_auc_cv: 0.90
   max_brier_calibrated_cv: 0.10
