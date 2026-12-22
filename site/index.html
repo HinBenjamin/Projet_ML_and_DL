@@ -160,6 +160,7 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 .rows{margin:40px 0 0;padding:0;list-style:none}
 .rows li{display:grid;grid-template-columns:minmax(0,22ch) minmax(0,1fr);gap:clamp(14px,4vw,44px);padding:24px 0;border-top:1px solid var(--edge)}
 .rows li:last-child{border-bottom:1px solid var(--edge)}
+.rows li > div{max-width:74ch}
 .rows h3{font-size:.72rem;color:var(--green-lit);line-height:1.6}
 .rows p{color:var(--text-soft)}
 
@@ -189,7 +190,7 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 .limits > div + div{margin-top:28px}
 .limits h3{font-size:.68rem;color:var(--warn);line-height:1.6;margin-bottom:10px}
 .limits p{color:var(--text-soft)}
-.limits .count{color:var(--text-faint);font-size:.82rem}
+.count{color:var(--text-faint);font-size:.82rem}
 .caveat{margin-top:26px;max-width:74ch;border-left:2px solid var(--warn);padding-left:clamp(16px,3vw,28px);color:var(--text-soft)}
 
 /* ---------- empty slots to fill ---------- */
@@ -282,20 +283,29 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 
   <section class="band" id="usage">
     <div class="wrap">
-      <h2>Emplacement : ce que fait l'outil</h2>
-      <div class="prose"><p>Emplacement : un paragraphe sur le travail que l'outil remplace ou accélère, en langage de laboratoire.</p></div>
+      <h2>Ce que fait l'outil</h2>
+      <div class="prose"><p>À partir d'un génome d'<i>E. coli</i> déjà séquencé et annoté, l'outil estime la probabilité que la souche résiste à la ciprofloxacine. Il s'installe chez vous et s'interroge par programme ; il n'est pas hébergé en ligne.</p></div>
       <ul class="rows">
         <li>
-          <h3>Emplacement : fonction</h3>
-          <div><p>Emplacement : ce que reçoit l'outil et ce qu'il renvoie.</p></div>
+          <h3>Ce qu'il reçoit, ce qu'il renvoie</h3>
+          <div>
+            <p>Vous transmettez la liste des mutations et des gènes présents chez un isolat, dans un fichier texte ou un tableau. En retour : une probabilité, la décision qui en découle au seuil retenu, et la version exacte du modèle qui a répondu.</p>
+            <p class="count">Les noms doivent être ceux de l'annotation qui a servi à l'entraînement. Une séquence brute ou un fichier de variants n'est pas accepté tel quel : le passage de l'un à l'autre demande la même chaîne d'annotation.</p>
+          </div>
         </li>
         <li>
-          <h3>Emplacement : fonction</h3>
-          <div><p>Emplacement : ce que l'utilisateur voit à l'écran.</p></div>
+          <h3>Ce qui a pesé sur chaque réponse</h3>
+          <div>
+            <p>Pour un isolat donné, l'outil détaille les variables qui ont pesé sur la réponse, et dans quel sens. Vous voyez ainsi si la prédiction repose sur les mutations attendues ou sur autre chose.</p>
+            <p class="count">Ce détail dit sur quoi le modèle s'appuie. Il ne démontre pas que ces variables causent la résistance.</p>
+          </div>
         </li>
         <li>
-          <h3>Emplacement : fonction</h3>
-          <div><p>Emplacement : ce qui est tracé et conservé à chaque prédiction.</p></div>
+          <h3>Ce qui reste après coup</h3>
+          <div>
+            <p>Chaque prédiction est enregistrée : identifiant, nombre de variables présentes, probabilité, décision, seuil et version du modèle. Un rapport signale ensuite quand les données reçues s'éloignent de celles de l'entraînement.</p>
+            <p class="count">Le service refuse de démarrer si les données en place ne correspondent pas à celles sur lesquelles le modèle a été entraîné.</p>
+          </div>
         </li>
       </ul>
     </div>
