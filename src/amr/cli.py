@@ -1,0 +1,157 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Annotated
+
+import mlflow
+import pandas as pd
+import typer
+
+from amr.benchmark import (
+    run_benchmark,
+    save_candidate,
+    select_winner,
+    train_candidate,
+)
+from amr.config import load_config
+from amr.data.loader import load_splits as _load_splits
+from amr.data.schemas import validate_features
+from amr.gwas.association import run_gwas
+from amr.gwas.report import write_gwas_report
+from amr.registry import log_benchmark, log_candidate
+from amr.registry.mlflow_utils import dataset_sha256, split_sha256
+
+app = typer.Typer(help="AMR Intelligence Platform CLI")
+
+
+def _write_report(reports_dir: Path, text: str) -> Path:
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    path = reports_dir / "validation.md"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@app.command("validate-data")
+def validate_data(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/ciprofloxacin.yaml"
+    ),
+    input_path: Annotated[Path | None, typer.Option("--input", "-i")] = None,
+) -> None:
+    """Validate configured splits or an imported CSV/Parquet feature table."""
+    try:
+        cfg = load_config(config)
+        reports_dir = Path(cfg.paths.reports_dir)
+        if input_path is None:
+            splits = _load_splits(cfg)
+            lines = [
+                "# Data validation report",
+                "",
+                f"- Source: splits `{cfg.paths.splits_dir}`",
+                f"- Dataset SHA-256: `{dataset_sha256(cfg)}`",
+                f"- Splits SHA-256: `{split_sha256(cfg)}`",
+                "",
+                "| split | rows | features | resistant | prevalence |",
+                "|---|---:|---:|---:|---:|",
+            ]
+            for name, part in (
+                ("train", splits.train),
+                ("val", splits.val),
+                ("test", splits.test),
+            ):
+                rows = len(part.X)
+                positives = int(part.y.sum())
+                lines.append(
+                    f"| {name} | {rows} | {part.X.shape[1]} | {positives} | "
+                    f"{positives / rows * 100:.1f} % |"
+                )
+            report = "\n".join(lines) + "\n"
+            typer.echo(
+                "Validated splits: "
+                f"train={len(splits.train.X)}, val={len(splits.val.X)}, "
+                f"test={len(splits.test.X)}"
+            )
+        else:
+            suffix = input_path.suffix.lower()
+            if suffix == ".csv":
+                frame = pd.read_csv(input_path)
+            elif suffix == ".parquet":
+                frame = pd.read_parquet(input_path)
+            else:
+                raise ValueError("--input must be a .csv or .parquet file")
+            validate_features(frame)
+            report = "\n".join(
+                [
+                    "# Data validation report",
+                    "",
+                    f"- Source: `{input_path}`",
+                    f"- Rows: {len(frame)}",
+                    f"- Features: {frame.shape[1]}",
+                    f"- Missing values: {int(frame.isna().sum().sum())}",
+                    "- Binary features: yes",
+                ]
+            ) + "\n"
+            typer.echo(f"Validated {len(frame)} rows x {frame.shape[1]} features")
+        out = _write_report(reports_dir, report)
+        typer.echo(f"Report written to {out}")
+    except (FileNotFoundError, ValueError) as exc:
+        typer.echo(f"Validation failed: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+
+@app.command("benchmark")
+def benchmark(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/ciprofloxacin.yaml"
+    ),
+    tracking_uri: Annotated[str | None, typer.Option("--tracking-uri")] = None,
+) -> None:
+    """Run nested grouped CV, train the candidate, and log everything to MLflow."""
+    cfg = load_config(config)
+    if tracking_uri:
+        mlflow.set_tracking_uri(tracking_uri)
+        mlflow.set_registry_uri(tracking_uri)
+    splits = _load_splits(cfg)
+    result = run_benchmark(cfg, splits)
+    winner = select_winner(result)
+    candidate = train_candidate(
+        cfg,
+        splits,
+        family=winner,
+        calibration_method=result.calibration_method,
+    )
+    benchmark_run_id = log_benchmark(cfg, result, config_path=config)
+    candidate_run_id, version = log_candidate(
+        cfg, candidate, benchmark_run_id=benchmark_run_id
+    )
+    reports_dir = Path(cfg.paths.reports_dir)
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    result.summary.to_csv(reports_dir / "benchmark_summary.csv", index=False)
+    result.folds.to_csv(reports_dir / "benchmark_folds.csv", index=False)
+    save_candidate(candidate, reports_dir / "candidate.joblib")
+    typer.echo(f"Winner: {winner} (calibration={result.calibration_method})")
+    typer.echo(f"Benchmark run: {benchmark_run_id}")
+    typer.echo(f"Candidate run: {candidate_run_id} | model version: {version}")
+
+
+@app.command("gwas-report")
+def gwas_report(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/ciprofloxacin.yaml"
+    ),
+) -> None:
+    """Run train-only GWAS and write CSV/Manhattan/top20 report artifacts."""
+    cfg = load_config(config)
+    splits = _load_splits(cfg)
+    results = run_gwas(splits.train.X, splits.train.y)
+    out = write_gwas_report(results, Path(cfg.paths.reports_dir))
+    top = results.sort_values("p_value", kind="mergesort").iloc[0]
+    typer.echo(
+        f"Top hit: {top['feature']} (OR={top['odds_ratio']:.3g}, "
+        f"p={top['p_value']:.3g})"
+    )
+    typer.echo(f"GWAS report written to {out}")
+
+
+def main() -> None:
+    app()
