@@ -52,8 +52,17 @@ def _load_split(splits_dir: Path, split: str, config: AppConfig) -> SplitData:
         )
     if config.groups_column not in meta.columns:
         raise ValueError(f"metadata_{split}.parquet has no '{config.groups_column}' column")
-    groups = meta[config.groups_column].reset_index(drop=True)
+    groups = effective_groups(meta, config.groups_column)
     return SplitData(X=X.reset_index(drop=True), y=y, groups=groups)
+
+
+def effective_groups(meta: pd.DataFrame, column: str) -> pd.Series:
+    """Use MLST lineage, falling back to sra for 'unknown' (same rule as splits)."""
+    values = meta[column].astype(str).reset_index(drop=True)
+    if column == "mlst_group" and "sra" in meta.columns:
+        sra = meta["sra"].astype(str).reset_index(drop=True)
+        values = values.where(values != "unknown", sra)
+    return values
 
 
 def load_splits(config: AppConfig) -> Splits:

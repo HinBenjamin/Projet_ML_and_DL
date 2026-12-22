@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, cast
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    f1_score,
+    recall_score,
+    roc_auc_score,
+)
+
+from amr.benchmark.cv import BenchmarkResult, inner_grouped_split
+from amr.config import AppConfig
+from amr.data.hashing import sha256_file, splits_hash
+from amr.data.loader import Splits
+from amr.evaluation.bootstrap import bootstrap_ci
+from amr.evaluation.calibration import (
+    VALID_METHODS,
+    Method,
+    ProbabilityCalibrator,
+)
+from amr.evaluation.metrics import best_threshold, binary_metrics
+from amr.evaluation.subgroups import subgroup_metrics
+from amr.explain.shap_explainer import UnsupportedExplainerError, explain_global
+from amr.models import FAMILIES, make_model
+
+SHAP_COLUMNS = ["feature", "mean_abs_shap"]
+
+
+@dataclass
+class Candidate:
+    family: str
+    seed: int
+    calibration_method: str
+    model: Any
+    calibrator: ProbabilityCalibrator
+    threshold: float
+    feature_schema: list[str]
+    val_metrics: dict[str, float]
+    test_metrics: dict[str, float]
+    test_ci: dict[str, tuple[float, float]]
+    subgroups: pd.DataFrame
+    shap_global: pd.DataFrame
+    config_hash: str
+    dataset_sha256: str
+    split_sha256: str
+
+    def predict_proba(self, X: pd.DataFrame) -> np.ndarray:
+        if list(X.columns) != self.feature_schema:
+            raise ValueError("X columns must match feature_schema and order")
+        raw = self.model.predict_proba(X)[:, 1]
+        return self.calibrator.transform(raw)
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        return (self.predict_proba(X) >= self.threshold).astype(int)
+
+
+def select_winner(result: BenchmarkResult) -> str:
+    if result.summary.empty:
+        raise ValueError("Benchmark summary is empty")
+    means = result.summary.groupby("family")["pr_auc_mean"].mean()
+    return str(means.idxmax())
+
+
+def _fit_final_model(
+    config: AppConfig,
+    splits: Splits,
+    family: str,
+) -> Any:
+    params = dict(getattr(config.models, family))
+    seed = config.benchmark.final_seed
+    train = splits.train
+    model = make_model(family, params, seed=seed)
+    if family == "mlp":
+        fit_idx, inner_idx = inner_grouped_split(
+            train.y.to_numpy(),
+            train.groups.to_numpy(),
+            config.benchmark.inner_val_fraction,
+            seed,
+        )
+        X_fit = train.X.iloc[fit_idx]
+        y_fit = train.y.to_numpy()[fit_idx]
+        X_inner = train.X.iloc[inner_idx]
+        y_inner = train.y.to_numpy()[inner_idx]
+        model.fit(X_fit, y_fit, eval_set=(X_inner, y_inner))
+    else:
+        model.fit(train.X, train.y.to_numpy())
+    return model
+
+
+def train_candidate(
+    config: AppConfig,
+    splits: Splits,
+    *,
+    family: str,
+    calibration_method: str,
+) -> Candidate:
+    if family not in FAMILIES:
+        raise ValueError(f"Unknown model family: {family!r}")
+    if calibration_method not in VALID_METHODS:
+        raise ValueError(f"Unknown calibration method: {calibration_method!r}")
+
+    model = _fit_final_model(config, splits, family)
+    seed = config.benchmark.final_seed
+
+    y_val = splits.val.y.to_numpy()
+    raw_val = model.predict_proba(splits.val.X)[:, 1]
+    calibrator = ProbabilityCalibrator(cast(Method, calibration_method)).fit(raw_val, y_val)
+
+    calibrated_val = calibrator.transform(raw_val)
+    threshold = best_threshold(y_val, calibrated_val)
+    val_metrics = binary_metrics(y_val, calibrated_val, threshold)
+
+    y_test = splits.test.y.to_numpy()
+    raw_test = model.predict_proba(splits.test.X)[:, 1]
+    calibrated_test = calibrator.transform(raw_test)
+    test_metrics = binary_metrics(y_test, calibrated_test, threshold)
+
+    def _f1(y: np.ndarray, p: np.ndarray) -> float:
+        return float(
+            f1_score(y, (p >= threshold).astype(int), zero_division=0)
+        )
+
+    def _recall(y: np.ndarray, p: np.ndarray) -> float:
+        return float(
+            recall_score(y, (p >= threshold).astype(int), zero_division=0)
+        )
+
+    ci_functions: dict[str, Any] = {
+        "pr_auc": average_precision_score,
+        "roc_auc": roc_auc_score,
+        "brier": brier_score_loss,
+        "f1": _f1,
+        "recall": _recall,
+    }
+    test_ci = {
+        name: bootstrap_ci(
+            y_test, calibrated_test, fn, n_resamples=1000, seed=seed
+        )
+        for name, fn in ci_functions.items()
+    }
+
+    subgroups = subgroup_metrics(
+        y_test,
+        calibrated_test,
+        splits.test.groups.to_numpy(),
+        threshold,
+        min_size=30,
+    )
+    try:
+        shap_global = explain_global(model, splits.val.X, seed=seed)
+    except UnsupportedExplainerError:
+        shap_global = pd.DataFrame(columns=SHAP_COLUMNS)
+
+    processed = Path(config.paths.processed)
+    dataset_sha256 = sha256_file(processed) if processed.is_file() else "missing"
+    return Candidate(
+        family=family,
+        seed=seed,
+        calibration_method=calibration_method,
+        model=model,
+        calibrator=calibrator,
+        threshold=float(threshold),
+        feature_schema=list(splits.train.X.columns),
+        val_metrics=val_metrics,
+        test_metrics=test_metrics,
+        test_ci=test_ci,
+        subgroups=subgroups,
+        shap_global=shap_global,
+        config_hash=hashlib.sha256(config.model_dump_json().encode("utf-8")).hexdigest(),
+        dataset_sha256=dataset_sha256,
+        split_sha256=splits_hash(Path(config.paths.splits_dir)),
+    )
+
+
+def save_candidate(candidate: Candidate, path: str | Path) -> Path:
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(candidate, target)
+    return target
+
+
+def load_candidate(path: str | Path) -> Candidate:
+    loaded = joblib.load(Path(path))
+    if not isinstance(loaded, Candidate):
+        raise TypeError(f"{path} does not contain an amr Candidate artifact")
+    return loaded

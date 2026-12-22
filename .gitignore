@@ -39,6 +39,12 @@ env/
 slides/presentation.html
 slides/*_files/
 
+# Sorties locales (MLflow, rapports, logs)
+mlruns/
+mlflow.db
+reports/
+logs/
+
 # Fichiers système / OS
 .DS_Store
 Thumbs.db

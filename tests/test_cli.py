@@ -1,0 +1,179 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+from typer.testing import CliRunner
+
+import amr.cli as cli_module
+from amr.benchmark import BenchmarkResult
+from amr.cli import app
+from amr.config import load_config
+
+CONFIG_PATH = Path("configs/ciprofloxacin.yaml")
+runner = CliRunner()
+
+
+def _config_file(
+    tmp_path: Path, *, splits_dir: Path | None = None, reports_dir: Path | None = None
+) -> Path:
+    data = load_config(CONFIG_PATH).model_dump(mode="json")
+    data["paths"]["splits_dir"] = str(splits_dir or tmp_path / "splits")
+    data["paths"]["reports_dir"] = str(reports_dir or tmp_path / "reports")
+    path = tmp_path / "cipro.yaml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    return path
+
+
+def _write_splits(splits_dir: Path) -> None:
+    splits_dir.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(0)
+    for split in ("train", "val", "test"):
+        X = pd.DataFrame(
+            rng.integers(0, 2, size=(60, 3)), columns=["f0", "f1", "f2"]
+        )
+        y = pd.Series(
+            ((X["f0"].to_numpy() + rng.integers(0, 2, size=60)) > 0).astype(int),
+            name="y",
+        )
+        meta = pd.DataFrame(
+            {
+                "sra": [f"{split}{i}" for i in range(60)],
+                "mlst_group": ["g1"] * 30 + ["g2"] * 30,
+                "split": split,
+                "y": y,
+            }
+        )
+        X.to_parquet(splits_dir / f"X_{split}.parquet")
+        y.to_frame().to_parquet(splits_dir / f"y_{split}.parquet")
+        meta.to_parquet(splits_dir / f"metadata_{split}.parquet")
+
+
+def test_cli_help_lists_commands() -> None:
+    result = runner.invoke(app, ["--help"])
+    assert result.exit_code == 0
+    for command in ("validate-data", "benchmark", "gwas-report"):
+        assert command in result.stdout
+
+
+def test_validate_data_input_csv(tmp_path: Path) -> None:
+    config_path = _config_file(tmp_path)
+    csv_path = tmp_path / "features.csv"
+    pd.DataFrame({"f0": [0, 1, 0], "f1": [1, 0, 1]}).to_csv(csv_path, index=False)
+    result = runner.invoke(
+        app,
+        ["validate-data", "--config", str(config_path), "--input", str(csv_path)],
+    )
+    assert result.exit_code == 0, result.output
+    report = (tmp_path / "reports" / "validation.md").read_text(encoding="utf-8")
+    assert "Rows: 3" in report
+    assert "Features: 2" in report
+    assert "Binary features: yes" in report
+
+
+def test_validate_data_rejects_non_binary_input(tmp_path: Path) -> None:
+    config_path = _config_file(tmp_path)
+    csv_path = tmp_path / "bad.csv"
+    pd.DataFrame({"f0": [0, 2]}).to_csv(csv_path, index=False)
+    result = runner.invoke(
+        app,
+        ["validate-data", "--config", str(config_path), "--input", str(csv_path)],
+    )
+    assert result.exit_code == 1
+    assert "Validation failed" in result.output
+
+
+def test_validate_data_splits(tmp_path: Path) -> None:
+    splits_dir = tmp_path / "splits"
+    _write_splits(splits_dir)
+    config_path = _config_file(tmp_path, splits_dir=splits_dir)
+    result = runner.invoke(app, ["validate-data", "--config", str(config_path)])
+    assert result.exit_code == 0, result.output
+    report = (tmp_path / "reports" / "validation.md").read_text(encoding="utf-8")
+    assert "| train | 60 | 3 |" in report
+    assert "Splits SHA-256:" in report
+
+
+def test_gwas_report_command(tmp_path: Path) -> None:
+    splits_dir = tmp_path / "splits"
+    _write_splits(splits_dir)
+    config_path = _config_file(tmp_path, splits_dir=splits_dir)
+    result = runner.invoke(app, ["gwas-report", "--config", str(config_path)])
+    assert result.exit_code == 0, result.output
+    reports_dir = tmp_path / "reports"
+    assert (reports_dir / "gwas_results.csv").is_file()
+    assert (reports_dir / "top20.md").is_file()
+    assert (reports_dir / "manhattan.png").is_file()
+    assert "Top hit:" in result.output
+
+
+def test_benchmark_command_wiring(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    config_path = _config_file(tmp_path)
+    fake_result = BenchmarkResult(
+        folds=pd.DataFrame({"family": ["lasso"], "fold": [0]}),
+        summary=pd.DataFrame({"family": ["lasso"], "pr_auc_mean": [0.9]}),
+        winner="lasso",
+        calibration_method="sigmoid",
+    )
+    calls: dict[str, Any] = {}
+
+    def fake_load_splits(cfg: Any) -> object:
+        return object()
+
+    def fake_run_benchmark(cfg: Any, splits: Any) -> BenchmarkResult:
+        calls["dataset"] = cfg.dataset
+        return fake_result
+
+    def fake_select_winner(result: BenchmarkResult) -> str:
+        return result.winner
+
+    def fake_train_candidate(
+        cfg: Any, splits: Any, *, family: str, calibration_method: str
+    ) -> object:
+        calls["family"] = family
+        calls["calibration_method"] = calibration_method
+        return object()
+
+    def fake_log_benchmark(
+        cfg: Any, result: BenchmarkResult, *, config_path: Any
+    ) -> str:
+        return "bench-run-id"
+
+    def fake_log_candidate(
+        cfg: Any, candidate: Any, *, benchmark_run_id: str
+    ) -> tuple[str, int]:
+        calls["benchmark_run_id"] = benchmark_run_id
+        return "candidate-run-id", 7
+
+    def fake_save_candidate(candidate: Any, path: str | Path) -> Path:
+        target = Path(path)
+        target.write_bytes(b"artifact")
+        return target
+
+    monkeypatch.setattr(cli_module, "_load_splits", fake_load_splits)
+    monkeypatch.setattr(cli_module, "run_benchmark", fake_run_benchmark)
+    monkeypatch.setattr(cli_module, "select_winner", fake_select_winner)
+    monkeypatch.setattr(cli_module, "train_candidate", fake_train_candidate)
+    monkeypatch.setattr(cli_module, "log_benchmark", fake_log_benchmark)
+    monkeypatch.setattr(cli_module, "log_candidate", fake_log_candidate)
+    monkeypatch.setattr(cli_module, "save_candidate", fake_save_candidate)
+
+    result = runner.invoke(app, ["benchmark", "--config", str(config_path)])
+    assert result.exit_code == 0, result.output
+    assert calls["dataset"] == "ciprofloxacin"
+    assert calls["family"] == "lasso"
+    assert calls["calibration_method"] == "sigmoid"
+    assert calls["benchmark_run_id"] == "bench-run-id"
+    assert "bench-run-id" in result.output
+    assert "candidate-run-id" in result.output
+    assert "model version: 7" in result.output
+    reports = tmp_path / "reports"
+    assert (reports / "benchmark_summary.csv").is_file()
+    assert (reports / "benchmark_folds.csv").is_file()
+    assert (reports / "candidate.joblib").read_bytes() == b"artifact"
