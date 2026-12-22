@@ -126,17 +126,13 @@ def test_predict_rejects_duplicate_feature_with_422(client: TestClient) -> None:
 
 
 def test_predict_rejects_another_antibiotic_with_422(client: TestClient) -> None:
-    response = client.post(
-        "/predict", json={"features": ["f0"], "antibiotic": "meropenem"}
-    )
+    response = client.post("/predict", json={"features": ["f0"], "antibiotic": "meropenem"})
     assert response.status_code == 422
     assert "ciprofloxacin" in response.text
 
 
 def test_predict_accepts_the_served_antibiotic(client: TestClient) -> None:
-    response = client.post(
-        "/predict", json={"features": ["f0"], "antibiotic": "Ciprofloxacin"}
-    )
+    response = client.post("/predict", json={"features": ["f0"], "antibiotic": "Ciprofloxacin"})
     assert response.status_code == 200
 
 
@@ -145,9 +141,7 @@ def test_predict_rejects_unexpected_field_with_422(client: TestClient) -> None:
     assert response.status_code == 422
 
 
-def test_predict_appends_to_the_jsonl_log(
-    client: TestClient, tmp_path: Path
-) -> None:
+def test_predict_appends_to_the_jsonl_log(client: TestClient, tmp_path: Path) -> None:
     client.post("/predict", json={"features": ["f0", "f1"]})
     client.post("/predict", json={"features": []})
     records = read_predictions(tmp_path / "logs" / "predictions.jsonl")
@@ -188,9 +182,7 @@ def test_api_refuses_to_start_without_a_production_model(
 def test_explain_returns_sorted_contributions(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    background = pd.DataFrame(
-        {"f0": [0, 1, 0, 1], "f1": [0, 0, 1, 1], "f2": [1, 0, 1, 0]}
-    )
+    background = pd.DataFrame({"f0": [0, 1, 0, 1], "f1": [0, 0, 1, 1], "f2": [1, 0, 1, 0]})
 
     class _Splits:
         val = type("Part", (), {"X": background})()

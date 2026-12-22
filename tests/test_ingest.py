@@ -11,9 +11,7 @@ SCHEMA = ["SNP_gyrA_Ser83Leu", "SNP_parC_Ser80Ile", "cluster_1"]
 
 def test_text_file_one_mutation_per_line(tmp_path: Path) -> None:
     path = tmp_path / "isolate.txt"
-    path.write_text(
-        "# isolate 42\nSNP_gyrA_Ser83Leu\n\n  cluster_1  \n", encoding="utf-8"
-    )
+    path.write_text("# isolate 42\nSNP_gyrA_Ser83Leu\n\n  cluster_1  \n", encoding="utf-8")
     assert read_mutation_list(path) == ["SNP_gyrA_Ser83Leu", "cluster_1"]
 
 

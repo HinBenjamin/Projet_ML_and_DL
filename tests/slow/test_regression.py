@@ -26,15 +26,11 @@ def test_real_splits_integrity_matches_readme() -> None:
         assert int(part.y.sum()) == positives, name
         assert part.X.shape[1] == 20929, name
         assert (part.X.isna().sum().sum()) == 0, name
-    group_sets = {
-        name: set(part.groups.astype(str)) for name, (part, _, _) in expected.items()
-    }
+    group_sets = {name: set(part.groups.astype(str)) for name, (part, _, _) in expected.items()}
     assert group_sets["train"].isdisjoint(group_sets["val"])
     assert group_sets["train"].isdisjoint(group_sets["test"])
     assert group_sets["val"].isdisjoint(group_sets["test"])
-    prevalences = {
-        name: positives / rows for name, (_, rows, positives) in expected.items()
-    }
+    prevalences = {name: positives / rows for name, (_, rows, positives) in expected.items()}
     assert prevalences["train"] == pytest.approx(0.239, abs=0.001)
     assert prevalences["val"] == pytest.approx(0.167, abs=0.001)
     assert prevalences["test"] == pytest.approx(0.166, abs=0.001)

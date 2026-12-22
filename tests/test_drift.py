@@ -18,10 +18,7 @@ REFERENCE = {"SNP_gyrA_Ser83Leu": 0.30, "SNP_parC_Ser80Ile": 0.20, "cluster_1": 
 
 
 def _records(monitored: list[list[str]], probability: float = 0.4) -> list[dict[str, Any]]:
-    return [
-        {"monitored_features": features, "probability": probability}
-        for features in monitored
-    ]
+    return [{"monitored_features": features, "probability": probability} for features in monitored]
 
 
 def test_psi_is_zero_when_prevalences_match() -> None:
@@ -96,9 +93,7 @@ def test_compute_drift_flags_a_mutation_that_took_over() -> None:
 
 
 def test_features_are_sorted_by_decreasing_psi() -> None:
-    report = compute_drift(
-        REFERENCE, _records([["SNP_gyrA_Ser83Leu"]] * 10), psi_threshold=0.2
-    )
+    report = compute_drift(REFERENCE, _records([["SNP_gyrA_Ser83Leu"]] * 10), psi_threshold=0.2)
     values = report.features["psi"].tolist()
     assert values == sorted(values, reverse=True)
     assert list(report.features.columns) == [

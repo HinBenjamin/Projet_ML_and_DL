@@ -39,9 +39,7 @@ def _write_splits(splits_dir: Path) -> None:
     splits_dir.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(0)
     for split in ("train", "val", "test"):
-        X = pd.DataFrame(
-            rng.integers(0, 2, size=(60, 3)), columns=["f0", "f1", "f2"]
-        )
+        X = pd.DataFrame(rng.integers(0, 2, size=(60, 3)), columns=["f0", "f1", "f2"])
         y = pd.Series(
             ((X["f0"].to_numpy() + rng.integers(0, 2, size=60)) > 0).astype(int),
             name="y",
@@ -117,9 +115,7 @@ def test_gwas_report_command(tmp_path: Path) -> None:
     assert "Top hit:" in result.output
 
 
-def test_benchmark_command_wiring(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_benchmark_command_wiring(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config_path = _config_file(tmp_path)
     fake_result = BenchmarkResult(
         folds=pd.DataFrame({"family": ["lasso"], "fold": [0]}),
@@ -146,14 +142,10 @@ def test_benchmark_command_wiring(
         calls["calibration_method"] = calibration_method
         return object()
 
-    def fake_log_benchmark(
-        cfg: Any, result: BenchmarkResult, *, config_path: Any
-    ) -> str:
+    def fake_log_benchmark(cfg: Any, result: BenchmarkResult, *, config_path: Any) -> str:
         return "bench-run-id"
 
-    def fake_log_candidate(
-        cfg: Any, candidate: Any, *, benchmark_run_id: str
-    ) -> tuple[str, int]:
+    def fake_log_candidate(cfg: Any, candidate: Any, *, benchmark_run_id: str) -> tuple[str, int]:
         calls["benchmark_run_id"] = benchmark_run_id
         return "candidate-run-id", 7
 
@@ -195,9 +187,7 @@ def _gate_result(passed: bool) -> Any:
         direction="min",
         passed=passed,
         reason=(
-            "PASS pr_auc: 0.9600 >= 0.9000"
-            if passed
-            else "FAIL pr_auc: 0.6000 is not >= 0.9000"
+            "PASS pr_auc: 0.9600 >= 0.9000" if passed else "FAIL pr_auc: 0.6000 is not >= 0.9000"
         ),
     )
     return GateResult(passed=passed, checks=(check,))
@@ -219,9 +209,7 @@ def test_cli_promote_reports_version_when_gate_passes(
         )
 
     monkeypatch.setattr(cli_module, "promote_candidate", fake_promote)
-    result = runner.invoke(
-        app, ["promote", "--run-id", "r1", "--config", str(config_path)]
-    )
+    result = runner.invoke(app, ["promote", "--run-id", "r1", "--config", str(config_path)])
     assert result.exit_code == 0, result.output
     assert calls == {"run_id": "r1", "alias": "production"}
     assert "PASS pr_auc" in result.output
@@ -241,9 +229,7 @@ def test_cli_promote_exits_nonzero_when_gate_fails(
         )
 
     monkeypatch.setattr(cli_module, "promote_candidate", fake_promote)
-    result = runner.invoke(
-        app, ["promote", "--run-id", "r1", "--config", str(config_path)]
-    )
+    result = runner.invoke(app, ["promote", "--run-id", "r1", "--config", str(config_path)])
     assert result.exit_code == 1
     assert "FAIL pr_auc" in result.output
     assert "unchanged" in result.output
@@ -260,9 +246,7 @@ def test_cli_promote_exits_nonzero_when_run_is_not_a_candidate(
         raise PromotionError("Run r1 is not tagged role=candidate")
 
     monkeypatch.setattr(cli_module, "promote_candidate", fake_promote)
-    result = runner.invoke(
-        app, ["promote", "--run-id", "r1", "--config", str(config_path)]
-    )
+    result = runner.invoke(app, ["promote", "--run-id", "r1", "--config", str(config_path)])
     assert result.exit_code == 1
     assert "Promotion refused" in result.output
 
@@ -365,9 +349,7 @@ def test_cli_serve_passes_host_and_port_to_uvicorn(
     monkeypatch.setattr(
         app_module, "load_production_bundle", lambda cfg, alias="production": _bundle()
     )
-    monkeypatch.setattr(
-        uvicorn, "run", lambda api, host, port: calls.update(host=host, port=port)
-    )
+    monkeypatch.setattr(uvicorn, "run", lambda api, host, port: calls.update(host=host, port=port))
     result = runner.invoke(
         app,
         ["serve", "--config", str(config_path), "--host", "0.0.0.0", "--port", "9123"],

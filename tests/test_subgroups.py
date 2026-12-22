@@ -24,9 +24,7 @@ def test_subgroup_metrics_excludes_groups_with_too_few_positives():
     df = subgroup_metrics(y, proba, groups, threshold=0.5, min_size=30)
     assert list(df["group"]) == ["balanced"]
     # Lowering the floor brings it back, with its metrics flagged as thin.
-    thin = subgroup_metrics(
-        y, proba, groups, threshold=0.5, min_size=30, min_per_class=1
-    )
+    thin = subgroup_metrics(y, proba, groups, threshold=0.5, min_size=30, min_per_class=1)
     assert set(thin["group"]) == {"big", "balanced"}
     assert int(thin.loc[thin["group"] == "big", "n_positive"].iloc[0]) == 1
 

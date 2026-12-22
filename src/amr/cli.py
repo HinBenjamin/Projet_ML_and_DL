@@ -145,12 +145,19 @@ def benchmark(
     typer.echo(f"Winner: {winner} (calibration={result.calibration_method})")
     gap = baseline_gap(result)
     if gap is not None:
-        _, best, baseline = gap
-        verdict = "earns its place" if best - baseline >= 0.02 else "EARNS NOTHING"
+        pr_best, pr_base = gap["pr_auc_mean"]
+        f1_best, f1_base = gap["f1_mean"]
         typer.echo(
-            f"Baseline (depth-2 tree): {baseline:.4f} PR-AUC vs {best:.4f} "
-            f"-> {best - baseline:+.4f}, the learned model {verdict}"
+            f"Baseline (depth-2 tree): PR-AUC {pr_base:.4f} vs {pr_best:.4f} "
+            f"({pr_best - pr_base:+.4f}) | F1 {f1_base:.4f} vs {f1_best:.4f} "
+            f"({f1_best - f1_base:+.4f})"
         )
+        if f1_best - f1_base < 0.05:
+            typer.echo(
+                "  Three comparisons come close. Before shipping the pipeline, "
+                "test a rule built from domain knowledge: it may match it exactly.",
+                err=True,
+            )
     typer.echo(f"Benchmark run: {benchmark_run_id}")
     typer.echo(f"Candidate run: {candidate_run_id} | model version: {version}")
 

@@ -17,9 +17,7 @@ def _report(*, drifted: bool, with_scores: bool = False):
         if drifted
         else [["SNP_gyrA_Ser83Leu", "cluster_1"]] * 3 + [["cluster_1"]] * 2 + [[]] * 5
     )
-    records = [
-        {"monitored_features": features, "probability": 0.4} for features in monitored
-    ]
+    records = [{"monitored_features": features, "probability": 0.4} for features in monitored]
     return compute_drift(
         REFERENCE,
         records,
@@ -75,9 +73,7 @@ def test_html_marks_the_alert_and_the_drifted_rows(tmp_path: Path) -> None:
 
 
 def test_html_says_so_when_there_is_no_drift(tmp_path: Path) -> None:
-    page = write_drift_report(_report(drifted=False), tmp_path)["html"].read_text(
-        encoding="utf-8"
-    )
+    page = write_drift_report(_report(drifted=False), tmp_path)["html"].read_text(encoding="utf-8")
     assert "No drift above the configured threshold" in page
     assert "ALERT" not in page
     assert "not compared" in page

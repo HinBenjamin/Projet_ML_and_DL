@@ -87,9 +87,7 @@ def test_tree_local_uses_background(tiny_data):
 
 def test_linear_shap_rejects_reordered_columns(tiny_data):
     X_train, y_train, X_val, _ = tiny_data
-    pipe = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)).fit(
-        X_train, y_train
-    )
+    pipe = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)).fit(X_train, y_train)
     with pytest.raises(ValueError, match="columns"):
         linear_shap_values(pipe, X_val[X_val.columns[::-1]].head(5))
 

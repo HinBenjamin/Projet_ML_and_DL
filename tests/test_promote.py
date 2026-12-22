@@ -92,9 +92,7 @@ def test_failing_gate_refuses_and_leaves_alias_untouched() -> None:
     assert not result.promoted
     assert [check.name for check in result.gate.failures] == ["pr_auc"]
     with pytest.raises(MlflowException):
-        MlflowClient().get_model_version_by_alias(
-            config.registry.model_name, "production"
-        )
+        MlflowClient().get_model_version_by_alias(config.registry.model_name, "production")
 
 
 def test_failing_gate_does_not_displace_the_version_already_in_production() -> None:
@@ -107,14 +105,12 @@ def test_failing_gate_does_not_displace_the_version_already_in_production() -> N
 
     assert not refused.promoted
     client = MlflowClient()
-    still_serving = client.get_model_version_by_alias(
-        config.registry.model_name, "production"
-    )
+    still_serving = client.get_model_version_by_alias(config.registry.model_name, "production")
     assert int(still_serving.version) == promoted.version
     # The refused version stays registered and reachable by number.
-    assert client.get_model_version(
-        config.registry.model_name, str(refused.version)
-    ).run_id == bad_run
+    assert (
+        client.get_model_version(config.registry.model_name, str(refused.version)).run_id == bad_run
+    )
 
 
 def test_promoting_a_second_candidate_keeps_the_previous_version_reachable() -> None:
@@ -124,14 +120,11 @@ def test_promoting_a_second_candidate_keeps_the_previous_version_reachable() -> 
 
     assert second.version != first.version
     client = MlflowClient()
-    assert int(
-        client.get_model_version_by_alias(
-            config.registry.model_name, "production"
-        ).version
-    ) == second.version
-    assert client.get_model_version(
-        config.registry.model_name, str(first.version)
-    ) is not None
+    assert (
+        int(client.get_model_version_by_alias(config.registry.model_name, "production").version)
+        == second.version
+    )
+    assert client.get_model_version(config.registry.model_name, str(first.version)) is not None
 
 
 def test_run_without_candidate_role_is_refused() -> None:

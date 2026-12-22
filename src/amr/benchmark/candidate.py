@@ -63,20 +63,43 @@ class Candidate:
         return (self.predict_proba(X) >= self.threshold).astype(int)
 
 
-def baseline_gap(result: BenchmarkResult) -> tuple[str, float, float] | None:
-    """(winner, winner PR-AUC, baseline PR-AUC), or None without a baseline.
+BASELINE_METRICS = ("pr_auc_mean", "f1_mean")
 
-    The benchmark only ever compared learned models against each other. On
-    ciprofloxacin a depth-2 tree reproduces the whole pipeline, so without this
-    comparison a run looks like a success when it has earned nothing.
+
+def baseline_gap(result: BenchmarkResult) -> dict[str, Any] | None:
+    """How far the best learned model is above a depth-2 tree, or None.
+
+    Reports PR-AUC and F1 together on purpose. PR-AUC flatters a continuous
+    model here: a depth-2 tree emits at most four distinct probabilities, so it
+    cannot rank within a leaf whatever its decisions are worth. F1 is measured
+    at the decision the user actually deploys.
+
+    This baseline is mechanical, so it is a floor, not a ceiling. A rule written
+    by someone who knows the biology can be much stronger: on ciprofloxacin
+    "at least 2 of gyrA Ser83Leu, Asp87Asn, parC Ser80Ile" reproduces the
+    deployed model exactly, while the fitted tree here does not.
     """
-    means = result.summary.groupby("family")["pr_auc_mean"].mean()
+    # Reporting must never break a finished benchmark: a summary that does not
+    # carry these columns simply gets no comparison.
+    if not set(BASELINE_METRICS) <= set(result.summary.columns):
+        return None
+    means = result.summary.groupby("family")[list(BASELINE_METRICS)].mean()
     if BASELINE_FAMILY not in means.index:
         return None
     candidates = means.drop(labels=[BASELINE_FAMILY])
     if candidates.empty:
         return None
-    return str(candidates.idxmax()), float(candidates.max()), float(means[BASELINE_FAMILY])
+    winner = str(candidates["pr_auc_mean"].idxmax())
+    return {
+        "winner": winner,
+        **{
+            metric: (
+                float(candidates.loc[winner, metric]),
+                float(means.loc[BASELINE_FAMILY, metric]),
+            )
+            for metric in BASELINE_METRICS
+        },
+    }
 
 
 def select_winner(result: BenchmarkResult) -> str:

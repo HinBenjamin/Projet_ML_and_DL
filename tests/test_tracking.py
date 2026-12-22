@@ -135,9 +135,7 @@ def test_log_benchmark_creates_parent_and_child_runs(
     assert len(runs) == 4
     children = [run for run in runs if run.data.tags.get("role") == "child"]
     assert len(children) == 3
-    lasso_child = next(
-        run for run in children if run.data.tags["family"] == "lasso"
-    )
+    lasso_child = next(run for run in children if run.data.tags["family"] == "lasso")
     assert lasso_child.data.tags["seed"] == "42"
     assert lasso_child.data.params["n_folds"] == "2"
     assert lasso_child.data.metrics["fold_0_pr_auc"] == pytest.approx(0.8)
@@ -154,13 +152,9 @@ def test_log_candidate_registers_versions_and_staging_alias(
     model_name = config.registry.model_name
     client = MlflowClient()
 
-    benchmark_id = log_benchmark(
-        config, _benchmark_result(), config_path=CONFIG_PATH
-    )
+    benchmark_id = log_benchmark(config, _benchmark_result(), config_path=CONFIG_PATH)
     first = _candidate(config, threshold=0.4)
-    first_run_id, first_version = log_candidate(
-        config, first, benchmark_run_id=benchmark_id
-    )
+    first_run_id, first_version = log_candidate(config, first, benchmark_run_id=benchmark_id)
     assert first_version == 1
 
     versions = client.search_model_versions(f"name='{model_name}'")
@@ -196,9 +190,7 @@ def test_log_candidate_registers_versions_and_staging_alias(
     assert np.allclose(predictions, first.predict_proba(sample))
 
     second = _candidate(config, threshold=0.6)
-    second_run_id, second_version = log_candidate(
-        config, second, benchmark_run_id=benchmark_id
-    )
+    second_run_id, second_version = log_candidate(config, second, benchmark_run_id=benchmark_id)
     assert second_version == 2
     assert second_run_id != first_run_id
     versions = client.search_model_versions(f"name='{model_name}'")

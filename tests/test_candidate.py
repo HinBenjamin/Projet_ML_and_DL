@@ -88,9 +88,7 @@ def test_select_winner_uses_mean_pr_auc() -> None:
 def test_train_candidate_lasso_artifact_and_metrics() -> None:
     config = _config()
     splits = _splits()
-    candidate = train_candidate(
-        config, splits, family="lasso", calibration_method="sigmoid"
-    )
+    candidate = train_candidate(config, splits, family="lasso", calibration_method="sigmoid")
     assert candidate.feature_schema == list(splits.train.X.columns)
     assert 0.0 <= candidate.threshold <= 1.0
     for metrics in (candidate.val_metrics, candidate.test_metrics):
@@ -151,9 +149,7 @@ def test_train_candidate_never_sees_val_or_test(monkeypatch: pytest.MonkeyPatch)
 
 def test_save_and_load_candidate_roundtrip(tmp_path: Path) -> None:
     splits = _splits()
-    candidate = train_candidate(
-        _config(), splits, family="lasso", calibration_method="isotonic"
-    )
+    candidate = train_candidate(_config(), splits, family="lasso", calibration_method="isotonic")
     path = save_candidate(candidate, tmp_path / "candidate.joblib")
     loaded = load_candidate(path)
     assert loaded.calibration_method == "isotonic"
@@ -174,9 +170,7 @@ def test_candidate_survives_a_model_without_an_explainer(
 
     monkeypatch.setattr(candidate_module, "explain_global", unsupported)
     splits = _splits()
-    candidate = train_candidate(
-        _config(), splits, family="lasso", calibration_method="sigmoid"
-    )
+    candidate = train_candidate(_config(), splits, family="lasso", calibration_method="sigmoid")
     assert candidate.shap_global.empty
     assert list(candidate.shap_global.columns) == ["feature", "mean_abs_shap"]
     assert candidate.predict_proba(splits.test.X).shape == (len(splits.test.X),)
@@ -184,17 +178,16 @@ def test_candidate_survives_a_model_without_an_explainer(
 
 def test_predict_proba_rejects_reordered_columns() -> None:
     splits = _splits()
-    candidate = train_candidate(
-        _config(), splits, family="lasso", calibration_method="sigmoid"
-    )
+    candidate = train_candidate(_config(), splits, family="lasso", calibration_method="sigmoid")
     with pytest.raises(ValueError, match="feature_schema"):
         candidate.predict_proba(splits.val.X[list(reversed(splits.val.X.columns))])
 
 
 def _summary(**pr_auc_by_family: float) -> pd.DataFrame:
+    # f1_mean tracks pr_auc_mean here; the gap tests only need both present.
     return pd.DataFrame(
         [
-            {"family": family, "pr_auc_mean": value}
+            {"family": family, "pr_auc_mean": value, "f1_mean": value - 0.01}
             for family, value in pr_auc_by_family.items()
         ]
     )
@@ -230,10 +223,19 @@ def test_select_winner_refuses_a_baseline_only_summary() -> None:
         select_winner(_result(_summary(baseline_tree=0.95)))
 
 
-def test_baseline_gap_reports_winner_and_baseline() -> None:
+def test_baseline_gap_reports_winner_and_baseline_on_both_metrics() -> None:
     gap = baseline_gap(_result(_summary(lasso=0.80, xgboost=0.90, baseline_tree=0.40)))
-    assert gap == ("xgboost", 0.90, 0.40)
+    assert gap is not None
+    assert gap["winner"] == "xgboost"
+    assert gap["pr_auc_mean"] == (0.90, 0.40)
+    # F1 is reported too: PR-AUC flatters a continuous model against a tree.
+    assert gap["f1_mean"] == pytest.approx((0.89, 0.39))
 
 
 def test_baseline_gap_is_none_without_a_baseline() -> None:
     assert baseline_gap(_result(_summary(lasso=0.80))) is None
+
+
+def test_baseline_gap_survives_a_summary_without_the_metrics() -> None:
+    thin = pd.DataFrame([{"family": "lasso", "pr_auc_mean": 0.9}])
+    assert baseline_gap(_result(thin)) is None
