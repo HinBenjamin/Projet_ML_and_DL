@@ -31,6 +31,7 @@ def subgroup_metrics(
     groups: Sequence[object] | pd.Series,
     threshold: float,
     min_size: int = 30,
+    min_per_class: int = 10,
 ) -> pd.DataFrame:
     y = as_binary_labels(y_true, "y_true")
     p = as_probabilities(proba, "proba")
@@ -43,14 +44,17 @@ def subgroup_metrics(
         mask = (group_series == group).to_numpy()
         y_g = y[mask]
         p_g = p[mask]
-        if len(y_g) < min_size or len(np.unique(y_g)) < 2:
+        # Per-class counts, not just rows: a lineage with 160 isolates and one
+        # resistant case yields metrics that look catastrophic but mean nothing.
+        n_positive = int(y_g.sum())
+        if len(y_g) < min_size or min(n_positive, len(y_g) - n_positive) < min_per_class:
             continue
         metrics = binary_metrics(y_g, p_g, threshold=threshold)
         rows.append(
             {
                 "group": group,
                 "n": int(len(y_g)),
-                "n_positive": int(y_g.sum()),
+                "n_positive": n_positive,
                 **metrics,
             }
         )

@@ -56,7 +56,7 @@ def _write_splits(splits_dir: Path) -> None:
 def test_cli_help_lists_commands() -> None:
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for command in ("validate-data", "benchmark", "gwas-report"):
+    for command in ("validate-data", "benchmark", "promote", "gwas-report"):
         assert command in result.stdout
 
 
@@ -177,3 +177,85 @@ def test_benchmark_command_wiring(
     assert (reports / "benchmark_summary.csv").is_file()
     assert (reports / "benchmark_folds.csv").is_file()
     assert (reports / "candidate.joblib").read_bytes() == b"artifact"
+
+
+def _gate_result(passed: bool) -> Any:
+    from amr.registry.gate import GateCheck, GateResult
+
+    check = GateCheck(
+        name="pr_auc",
+        value=0.60 if not passed else 0.96,
+        bound=0.90,
+        direction="min",
+        passed=passed,
+        reason=(
+            "PASS pr_auc: 0.9600 >= 0.9000"
+            if passed
+            else "FAIL pr_auc: 0.6000 is not >= 0.9000"
+        ),
+    )
+    return GateResult(passed=passed, checks=(check,))
+
+
+def test_cli_promote_reports_version_when_gate_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from amr.registry.promote import PromotionResult
+
+    config_path = _config_file(tmp_path)
+    calls: dict[str, Any] = {}
+
+    def fake_promote(run_id: str, cfg: Any, *, alias: str = "production") -> Any:
+        calls["run_id"] = run_id
+        calls["alias"] = alias
+        return PromotionResult(
+            promoted=True, version=3, gate=_gate_result(True), benchmark_run_id="b1"
+        )
+
+    monkeypatch.setattr(cli_module, "promote_candidate", fake_promote)
+    result = runner.invoke(
+        app, ["promote", "--run-id", "r1", "--config", str(config_path)]
+    )
+    assert result.exit_code == 0, result.output
+    assert calls == {"run_id": "r1", "alias": "production"}
+    assert "PASS pr_auc" in result.output
+    assert "version 3" in result.output
+
+
+def test_cli_promote_exits_nonzero_when_gate_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from amr.registry.promote import PromotionResult
+
+    config_path = _config_file(tmp_path)
+
+    def fake_promote(run_id: str, cfg: Any, *, alias: str = "production") -> Any:
+        return PromotionResult(
+            promoted=False, version=4, gate=_gate_result(False), benchmark_run_id="b1"
+        )
+
+    monkeypatch.setattr(cli_module, "promote_candidate", fake_promote)
+    result = runner.invoke(
+        app, ["promote", "--run-id", "r1", "--config", str(config_path)]
+    )
+    assert result.exit_code == 1
+    assert "FAIL pr_auc" in result.output
+    assert "unchanged" in result.output
+
+
+def test_cli_promote_exits_nonzero_when_run_is_not_a_candidate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from amr.registry.promote import PromotionError
+
+    config_path = _config_file(tmp_path)
+
+    def fake_promote(run_id: str, cfg: Any, *, alias: str = "production") -> Any:
+        raise PromotionError("Run r1 is not tagged role=candidate")
+
+    monkeypatch.setattr(cli_module, "promote_candidate", fake_promote)
+    result = runner.invoke(
+        app, ["promote", "--run-id", "r1", "--config", str(config_path)]
+    )
+    assert result.exit_code == 1
+    assert "Promotion refused" in result.output
