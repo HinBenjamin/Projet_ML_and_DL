@@ -170,7 +170,10 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 .stat b{display:block;font-family:var(--pixel);font-weight:400;font-size:1.15rem;line-height:1.4;color:var(--green-lit)}
 .stat .sub{display:block;font-size:.88rem;color:var(--text);margin-top:10px}
 .stat small{display:block;font-size:.78rem;color:var(--text-faint);margin-top:12px;line-height:1.6}
-.note{font-size:.8rem;color:var(--text-faint);margin-top:16px}
+.note{font-size:.8rem;color:var(--text-faint);margin-top:16px;max-width:74ch}
+.ref{margin-top:30px;max-width:74ch;border:1px solid var(--edge);background:var(--panel);padding:18px;font-size:.86rem;color:var(--text-soft)}
+.ref cite{display:block;margin-top:12px;font-style:normal;color:var(--text)}
+.ref a{word-break:break-word}
 
 /* ---------- steps ---------- */
 
@@ -364,33 +367,35 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 
   <section class="band" id="methode">
     <div class="wrap">
-      <h2>Emplacement : comment c'est évalué</h2>
-      <div class="prose"><p>Emplacement : une phrase sur le principe de séparation entre choix du modèle et mesure finale.</p></div>
+      <h2>Comment c'est évalué</h2>
+      <div class="prose"><p>Le principe tient en une phrase : tout ce qui relève d'un choix se décide sur une partie des données, et la mesure finale se fait sur une autre, qui n'est ouverte qu'à la fin.</p></div>
       <ol class="steps">
         <li>
           <span class="step-no">étape 1</span>
-          <h3>Emplacement : étape</h3>
-          <p>Emplacement : ce qui est fait, et sur quelles données.</p>
+          <h3>Séparer les souches apparentées</h3>
+          <p>Des souches d'une même lignée sont presque identiques. Avec un découpage au hasard, 95,8 % des génomes de test avaient un proche parent dans l'entraînement : le modèle pouvait reconnaître un clone au lieu d'apprendre la résistance. Chaque lignée est donc placée entièrement d'un seul côté.</p>
         </li>
         <li>
           <span class="step-no">étape 2</span>
-          <h3>Emplacement : étape</h3>
-          <p>Emplacement : ce qui est fait, et sur quelles données.</p>
+          <h3>Choisir le modèle sans toucher au test</h3>
+          <p>Les familles de modèles candidates sont comparées entre elles par validation croisée groupée, sur les seules données d'entraînement et avec plusieurs tirages aléatoires. Ici, c'est une régression logistique pénalisée qui l'emporte.</p>
         </li>
         <li>
           <span class="step-no">étape 3</span>
-          <h3>Emplacement : étape</h3>
-          <p>Emplacement : ce qui est fait, et sur quelles données.</p>
+          <h3>Régler le seuil et les probabilités</h3>
+          <p>Sur un troisième jeu, réservé au réglage, les probabilités sont recalibrées puis le seuil de décision est fixé. Le jeu de test reste fermé pendant toute cette étape.</p>
         </li>
         <li>
           <span class="step-no">étape 4</span>
-          <h3>Emplacement : étape</h3>
-          <p>Emplacement : ce qui est fait, et sur quelles données.</p>
+          <h3>Mesurer une seule fois</h3>
+          <p>Le jeu de test est lu à la fin, une fois. Les intervalles viennent d'un rééchantillonnage. S'y ajoutent le détail par lignée et une épreuve plus dure, où des lignées entières sont retirées de l'entraînement.</p>
         </li>
       </ol>
-      <div class="slot" style="margin-top:30px;max-width:74ch">
-        <span class="tag">à remplir</span>
-        Références : auteurs, année, revue et identifiant, pour chaque affirmation qui s'appuie sur la littérature.
+      <p class="note">Un modèle n'est mis en service que s'il franchit des seuils fixés d'avance, mesurés en validation croisée : qualité du classement au moins 0,90, écart de calibration au plus 0,10, sensibilité au moins 0,85.</p>
+      <div class="ref">
+        <p>Le découpage par lignée et l'épreuve sur lignées inconnues répondent à un problème décrit dans la littérature : la structure des populations bactériennes et le biais d'échantillonnage faussent la prédiction de la résistance par apprentissage automatique, et ce point est rarement pris en compte.</p>
+        <cite>Yu Y, Wheeler NE, Barquist L. <i>Biased sampling driven by bacterial population structure confounds machine learning prediction of antimicrobial resistance.</i> PLOS Biology 23(12) : e3003539, 16 décembre 2025. <a href="https://doi.org/10.1371/journal.pbio.3003539">doi.org/10.1371/journal.pbio.3003539</a></cite>
+        <p class="note">C'est la seule référence sur laquelle s'appuie cette page. Tout le reste vient des mesures faites sur ce projet.</p>
       </div>
     </div>
   </section>
