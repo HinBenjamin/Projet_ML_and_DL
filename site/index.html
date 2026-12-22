@@ -47,7 +47,7 @@ body{
   line-height:1.7;
 }
 
-h1,h2,h3,.badge,.mark,.step-no,.btn,.tag,.win-name{font-family:var(--pixel);font-weight:400}
+h1,h2,h3,.badge,.mark,.step-no,.btn,.win-name{font-family:var(--pixel);font-weight:400}
 h1,h2,h3{margin:0;line-height:1.5;letter-spacing:0}
 p{margin:0 0 1em}
 p:last-child{margin-bottom:0}
@@ -193,26 +193,13 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 .count{color:var(--text-faint);font-size:.82rem}
 .caveat{margin-top:26px;max-width:74ch;border-left:2px solid var(--warn);padding-left:clamp(16px,3vw,28px);color:var(--text-soft)}
 
-/* ---------- empty slots to fill ---------- */
-
-.slot{
-  border:1px dashed var(--edge-lit);
-  background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(139,92,246,.07) 8px 16px);
-  padding:14px 16px;
-  color:var(--text-faint);
-  font-size:.82rem;
-  line-height:1.65;
-}
-.tag{display:block;font-size:.52rem;color:var(--violet-lit);margin-bottom:7px;letter-spacing:.04em}
-.slot.inline{display:inline-block;padding:4px 10px;font-size:.78rem}
-.slot.inline .tag{display:none}
-.rows .slot,.limits .slot,.steps .slot{margin-top:0}
-.stat .slot{font-size:1rem;color:var(--text-soft)}
-
 /* ---------- contact ---------- */
 
 .contact .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:clamp(26px,5vw,60px);align-items:start}
-.contact .slot + .slot{margin-top:14px}
+.access > div{border:1px solid var(--edge);background:var(--panel);padding:18px}
+.access > div + div{margin-top:14px}
+.access h3{font-size:.68rem;color:var(--green-lit);line-height:1.6;margin-bottom:10px}
+.access p{font-size:.9rem;color:var(--text-soft)}
 
 /* ---------- footer ---------- */
 
@@ -237,7 +224,7 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
       <a href="#resultats">résultats</a>
       <a href="#limites">limites</a>
       <a href="#methode">méthode</a>
-      <a href="#acces">accès</a>
+      <a href="#acces">code</a>
     </nav>
   </div>
 </header>
@@ -251,7 +238,7 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
         <h1>La résistance, lue dans le génome</h1>
         <p class="lede">L'outil estime si une souche d'<i>E. coli</i> résiste à la ciprofloxacine, à partir des mutations présentes dans son génome. Il s'installe dans votre laboratoire, et montre sur quoi chaque réponse repose.</p>
         <div class="actions">
-          <a class="btn" href="#acces">Demander un accès</a>
+          <a class="btn" href="#acces">Obtenir le code</a>
           <a class="btn ghost" href="#methode">Lire la méthode</a>
         </div>
       </div>
@@ -414,12 +401,21 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
   <section class="band contact" id="acces">
     <div class="wrap">
       <div>
-        <h2>Emplacement : accès et code</h2>
-        <div class="prose"><p>Emplacement : qui peut obtenir un accès, sous quelles conditions, et ce qui est fourni.</p></div>
+        <h2>Obtenir l'outil</h2>
+        <div class="prose">
+          <p>Le code est public et libre de réutilisation. L'outil s'installe sur vos machines : il n'y a pas de compte à créer, pas de service à ouvrir, et aucune de vos données ne nous est transmise.</p>
+        </div>
       </div>
-      <div>
-        <div class="slot"><span class="tag">à remplir</span>Moyen de contact à afficher publiquement.</div>
-        <div class="slot"><span class="tag">à remplir</span>Lien vers le dépôt de code, et licence de réutilisation.</div>
+      <div class="access">
+        <div>
+          <h3>Le code</h3>
+          <p><a href="https://github.com/HinBenjamin/Projet_ML_and_DL">github.com/HinBenjamin/Projet_ML_and_DL</a>, sous licence MIT : réutilisation libre, y compris commerciale, à condition de conserver la mention d'auteur.</p>
+          <p class="count">Le dépôt contient aujourd'hui les carnets d'analyse, les scripts de préparation des données et cette page. L'interface de programmation et le modèle entraîné y seront publiés.</p>
+        </div>
+        <div>
+          <h3>Poser une question</h3>
+          <p>Les demandes passent par les <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/issues">signalements du dépôt</a>. Les échanges y sont publics, ce qui laisse une trace consultable par les suivants.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -428,8 +424,8 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 
 <footer class="foot">
   <div class="wrap">
-    <span>Emplacement : mention de projet et année</span>
-    <span>Emplacement : équipe</span>
+    <span>Projet de cours en apprentissage automatique, 2026</span>
+    <span>Benjamin Hin</span>
   </div>
 </footer>
 
