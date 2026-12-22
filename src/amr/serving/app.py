@@ -14,9 +14,11 @@ from amr.data.loader import load_splits
 from amr.explain.shap_explainer import UnsupportedExplainerError, explain_local
 from amr.monitoring.prediction_log import append_prediction, prediction_record
 from amr.serving.bundle import (
+    DataMismatchError,
     ProductionBundle,
     load_production_bundle,
     monitored_features,
+    verify_bundle_data,
 )
 from amr.serving.schemas import (
     ExplainRequest,
@@ -68,6 +70,12 @@ def create_app(config: AppConfig | None = None, *, alias: str = "production") ->
     """Build the API. Loading the production model is a startup requirement."""
     cfg = config or load_config(Path("configs/ciprofloxacin.yaml"))
     bundle = load_production_bundle(cfg, alias=alias)
+    mismatches = verify_bundle_data(cfg, bundle)
+    if mismatches:
+        raise DataMismatchError(
+            "Refusing to serve against data the model was not trained on: "
+            + "; ".join(mismatches)
+        )
     background: dict[str, pd.DataFrame] = {}
     monitored = monitored_features(bundle, cfg.drift.top_n_features)
 

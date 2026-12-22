@@ -19,11 +19,17 @@ runner = CliRunner()
 
 
 def _config_file(
-    tmp_path: Path, *, splits_dir: Path | None = None, reports_dir: Path | None = None
+    tmp_path: Path,
+    *,
+    splits_dir: Path | None = None,
+    reports_dir: Path | None = None,
+    processed: Path | None = None,
 ) -> Path:
     data = load_config(CONFIG_PATH).model_dump(mode="json")
     data["paths"]["splits_dir"] = str(splits_dir or tmp_path / "splits")
     data["paths"]["reports_dir"] = str(reports_dir or tmp_path / "reports")
+    if processed is not None:
+        data["paths"]["processed"] = str(processed)
     path = tmp_path / "cipro.yaml"
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     return path
@@ -351,7 +357,9 @@ def test_cli_serve_passes_host_and_port_to_uvicorn(
 
     import amr.serving.app as app_module
 
-    config_path = _config_file(tmp_path)
+    # The fake bundle carries placeholder hashes, so point the config at data
+    # that does not exist: verify_bundle_data then has nothing to compare.
+    config_path = _config_file(tmp_path, processed=tmp_path / "absent.parquet")
     calls: dict[str, Any] = {}
 
     monkeypatch.setattr(
@@ -366,3 +374,18 @@ def test_cli_serve_passes_host_and_port_to_uvicorn(
     )
     assert result.exit_code == 0, result.output
     assert calls == {"host": "0.0.0.0", "port": 9123}
+
+
+def test_dashboard_command_launches_streamlit(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **kwargs: object) -> None:
+        calls.append(cmd)
+
+    monkeypatch.setattr("subprocess.run", fake_run)
+    result = runner.invoke(app, ["dashboard", "--port", "9999"])
+    assert result.exit_code == 0, result.output
+    assert calls, "streamlit was never launched"
+    assert calls[0][1:4] == ["-m", "streamlit", "run"]
+    assert calls[0][4].endswith("dashboard.py")
+    assert "9999" in calls[0]
