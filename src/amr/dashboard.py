@@ -17,6 +17,7 @@ import streamlit as st
 
 from amr.benchmark.candidate import Candidate, load_candidate
 from amr.config import AppConfig, load_config
+from amr.serving.bundle import ProductionBundle, load_production_bundle
 
 CONFIG_PATH = "configs/ciprofloxacin.yaml"
 
@@ -26,15 +27,22 @@ def _candidate(path: str) -> Candidate:
     return load_candidate(Path(path))
 
 
-def _production_version(config: AppConfig) -> tuple[int, str] | None:
-    """Ask the registry which version carries the production alias."""
+@st.cache_resource
+def _served(config_path: str) -> ProductionBundle | None:
+    """The model actually carrying the production alias, or None."""
+    try:
+        return load_production_bundle(load_config(config_path))
+    except Exception:  # no registry, or nothing promoted yet
+        return None
+
+
+def _alias_version(config: AppConfig, alias: str) -> int | None:
     try:
         from mlflow.tracking import MlflowClient
 
-        client = MlflowClient()
-        version = client.get_model_version_by_alias(config.registry.model_name, "production")
-        return int(version.version), str(version.run_id)
-    except Exception:  # registry absent or no alias set; the page still works
+        version = MlflowClient().get_model_version_by_alias(config.registry.model_name, alias)
+        return int(version.version)
+    except Exception:
         return None
 
 
@@ -43,22 +51,39 @@ def main() -> None:
     config = load_config(CONFIG_PATH)
     st.title("Résistance à la ciprofloxacine — *E. coli*")
 
-    candidate_path = Path(config.paths.reports_dir) / "candidate.joblib"
-    if not candidate_path.is_file():
-        st.error(f"Aucun candidat entraîné ({candidate_path}). Lance `amr benchmark`.")
-        return
-    candidate = _candidate(str(candidate_path))
+    # Show what is served, not the last thing trained: a finished benchmark
+    # overwrites candidate.joblib while production still points at an older
+    # version, and reading the file would label staging numbers as production.
+    bundle = _served(CONFIG_PATH)
+    if bundle is not None:
+        candidate = bundle.candidate
+        shown = f"v{bundle.version}"
+    else:
+        candidate_path = Path(config.paths.reports_dir) / "candidate.joblib"
+        if not candidate_path.is_file():
+            st.error("Aucun modèle promu ni entraîné. Lance `amr benchmark`.")
+            return
+        candidate = _candidate(str(candidate_path))
+        shown = "aucune"
+        st.warning(
+            "Aucun modèle n'est promu en production. Les chiffres ci-dessous "
+            f"viennent du dernier entraînement ({candidate_path}), qui n'est "
+            "pas servi."
+        )
     metrics = candidate.test_metrics
 
-    promoted = _production_version(config)
     head = st.columns(4)
     head[0].metric("Modèle", candidate.family)
     head[1].metric("Calibration", candidate.calibration_method)
     head[2].metric("Seuil de décision", f"{candidate.threshold:.4f}")
-    head[3].metric(
-        "En production",
-        f"v{promoted[0]}" if promoted else "aucune",
-    )
+    head[3].metric("Version servie", shown)
+
+    staging = _alias_version(config, "staging")
+    if bundle is not None and staging is not None and staging != bundle.version:
+        st.info(
+            f"Une version {staging} attend en staging, la production sert la "
+            f"version {bundle.version}. Cette page décrit la version servie."
+        )
     st.caption(
         "Le seuil maximise le F1 sur la validation. Ce n'est pas un arbitrage "
         "clinique : le coût d'un résistant manqué et celui d'un sensible "
@@ -159,7 +184,11 @@ def main() -> None:
         st.dataframe(pd.read_csv(summary), width="stretch")
         st.caption(
             "Moyennes de validation croisée groupée sur le jeu d'entraînement "
-            "seul. Le choix du gagnant n'a jamais vu le jeu de test."
+            "seul. Le choix du gagnant n'a jamais vu le jeu de test. "
+            "⚠️ Ce tableau vient du dernier benchmark lancé, qui peut être "
+            "postérieur à la version servie ci-dessus. La ligne "
+            "`baseline_tree` est une référence volontairement bête : si un "
+            "modèle ne la dépasse pas, il n'apporte rien."
         )
 
 
