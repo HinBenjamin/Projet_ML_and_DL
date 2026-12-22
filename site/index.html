@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prédiction de la résistance aux antibiotiques — E. coli</title>
-<meta name="description" content="Emplacement à remplir : une phrase décrivant la plateforme, pour les moteurs de recherche et les aperçus de lien.">
+<meta name="description" content="Estimer la résistance d'une souche d'E. coli à la ciprofloxacine à partir de son génome. Résultats mesurés, méthode d'évaluation et limites de l'outil.">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="fonts.css">
 <style>
@@ -247,9 +247,9 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
   <section class="hero">
     <div class="wrap">
       <div>
-        <span class="badge">emplacement : badge</span>
-        <h1>Emplacement : titre de la page</h1>
-        <p class="lede">Emplacement : deux phrases disant à qui s'adresse l'outil et ce qu'il prédit, sans chiffre ni promesse.</p>
+        <span class="badge">prédiction génomique</span>
+        <h1>La résistance, lue dans le génome</h1>
+        <p class="lede">L'outil estime si une souche d'<i>E. coli</i> résiste à la ciprofloxacine, à partir des mutations présentes dans son génome. Il s'installe dans votre laboratoire, et montre sur quoi chaque réponse repose.</p>
         <div class="actions">
           <a class="btn" href="#acces">Demander un accès</a>
           <a class="btn ghost" href="#methode">Lire la méthode</a>
@@ -260,20 +260,21 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
         <div class="win">
           <div class="win-bar">
             <span class="win-dot a"></span><span class="win-dot b"></span><span class="win-dot"></span>
-            <span class="win-name">emplacement : nom de la fenêtre</span>
+            <span class="win-name">matrice de variables</span>
           </div>
           <div class="win-body">
             <p class="cmd">
               <span class="sig">&gt;</span>
-              <span class="slot inline" id="cmd-slot">emplacement : commande à afficher</span>
+              <span>schéma : un génome par colonne, une variable par ligne</span>
               <span class="caret" aria-hidden="true"></span>
             </p>
             <div class="matrix" id="matrix" aria-hidden="true"></div>
             <p class="legend">
-              <span><i class="g"></i>emplacement : légende</span>
-              <span><i class="v"></i>emplacement : légende</span>
-              <span><i class="o"></i>emplacement : légende</span>
+              <span><i class="g"></i>variable présente</span>
+              <span><i class="v"></i>portant la décision</span>
+              <span><i class="o"></i>absente</span>
             </p>
+            <p class="count">Illustration. Les valeurs affichées ne proviennent d'aucun isolat réel.</p>
           </div>
         </div>
         <button class="replay" id="replay" type="button">rejouer l'animation</button>
