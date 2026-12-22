@@ -74,3 +74,11 @@ def load_production_bundle(
         alias=alias,
         run_id=str(run_id),
     )
+
+
+def monitored_features(bundle: ProductionBundle, top_n: int) -> list[str]:
+    """The mutations drift is tracked on: the model's strongest SHAP features."""
+    shap_global = bundle.candidate.shap_global
+    if shap_global.empty or "feature" not in shap_global.columns:
+        return []
+    return [str(name) for name in shap_global["feature"].head(top_n)]
