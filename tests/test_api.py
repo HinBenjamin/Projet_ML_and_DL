@@ -150,7 +150,7 @@ def test_predict_appends_to_the_jsonl_log(
     records = read_predictions(tmp_path / "logs" / "predictions.jsonl")
     assert len(records) == 2
     assert records[0]["model_version"] == 3
-    assert records[0]["features"] == ["f0", "f1"]
+    assert records[0]["monitored_features"] == ["f0", "f1"]
     assert records[0]["n_features_present"] == 2
     assert records[0]["latency_ms"] >= 0.0
 

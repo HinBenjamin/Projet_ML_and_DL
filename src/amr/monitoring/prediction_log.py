@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-
-MAX_LOGGED_FEATURES = 50
 
 
 def prediction_record(
     *,
     request_id: str,
-    features: list[str],
+    n_features_present: int,
+    monitored_features: Sequence[str],
     probability: float,
     label: int,
     threshold: float,
@@ -20,15 +20,18 @@ def prediction_record(
     model_alias: str,
     latency_ms: float,
 ) -> dict[str, Any]:
-    """One prediction, as it will be read back by the drift monitor."""
+    """One prediction, as the drift monitor will read it back.
+
+    monitored_features holds the mutations this isolate carries among the ones
+    drift is tracked on, in full. Logging the isolate's whole mutation list
+    instead would mean capping it -- a genome carries thousands of accessory
+    genes -- and a capped list makes every prevalence it feeds unusable.
+    """
     return {
         "timestamp": datetime.now(UTC).isoformat(),
         "request_id": request_id,
-        "n_features_present": len(features),
-        # Capped: an isolate can carry thousands of mutations and the log is
-        # read line by line downstream.
-        "features": features[:MAX_LOGGED_FEATURES],
-        "features_truncated": len(features) > MAX_LOGGED_FEATURES,
+        "n_features_present": int(n_features_present),
+        "monitored_features": sorted(monitored_features),
         "probability": float(probability),
         "label": int(label),
         "threshold": float(threshold),
@@ -40,7 +43,7 @@ def prediction_record(
 
 
 def append_prediction(path: str | Path, record: dict[str, Any]) -> Path:
-    """Append one JSON object per line. Never raises on a full or missing disk."""
+    """Append one JSON object per line."""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     line = json.dumps(record, ensure_ascii=False, sort_keys=True)

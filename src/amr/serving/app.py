@@ -13,7 +13,11 @@ from amr.config import AppConfig, load_config
 from amr.data.loader import load_splits
 from amr.explain.shap_explainer import UnsupportedExplainerError, explain_local
 from amr.monitoring.prediction_log import append_prediction, prediction_record
-from amr.serving.bundle import ProductionBundle, load_production_bundle
+from amr.serving.bundle import (
+    ProductionBundle,
+    load_production_bundle,
+    monitored_features,
+)
 from amr.serving.schemas import (
     ExplainRequest,
     ExplainResponse,
@@ -65,6 +69,7 @@ def create_app(config: AppConfig | None = None, *, alias: str = "production") ->
     cfg = config or load_config(Path("configs/ciprofloxacin.yaml"))
     bundle = load_production_bundle(cfg, alias=alias)
     background: dict[str, pd.DataFrame] = {}
+    monitored = monitored_features(bundle, cfg.drift.top_n_features)
 
     app = FastAPI(
         title="AMR Intelligence API",
@@ -110,7 +115,8 @@ def create_app(config: AppConfig | None = None, *, alias: str = "production") ->
             cfg.paths.predictions_log,
             prediction_record(
                 request_id=str(uuid.uuid4()),
-                features=list(payload.features),
+                n_features_present=len(payload.features),
+                monitored_features=sorted(set(payload.features) & set(monitored)),
                 probability=probability,
                 label=label,
                 threshold=bundle.threshold,

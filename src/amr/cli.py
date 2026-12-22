@@ -18,10 +18,21 @@ from amr.data.loader import load_splits as _load_splits
 from amr.data.schemas import validate_features
 from amr.gwas.association import run_gwas
 from amr.gwas.report import write_gwas_report
+from amr.monitoring.drift import (
+    DriftInputError,
+    compute_drift,
+    reference_rates_from_frame,
+)
+from amr.monitoring.drift_report import write_drift_report
+from amr.monitoring.prediction_log import read_predictions
 from amr.registry import log_benchmark, log_candidate
 from amr.registry.mlflow_utils import dataset_sha256, split_sha256
 from amr.registry.promote import PromotionError, promote_candidate
-from amr.serving.bundle import BundleError, load_production_bundle
+from amr.serving.bundle import (
+    BundleError,
+    load_production_bundle,
+    monitored_features,
+)
 from amr.serving.ingest import IngestError, read_mutation_list, unknown_features
 from amr.serving.schemas import features_to_frame
 
@@ -225,6 +236,58 @@ def serve(
         typer.echo(f"Cannot start: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     uvicorn.run(api, host=host, port=port)
+
+
+@app.command("drift-report")
+def drift_report(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path(
+        "configs/ciprofloxacin.yaml"
+    ),
+    alias: Annotated[str, typer.Option("--alias")] = "production",
+) -> None:
+    """Compare served predictions against the training reference."""
+    cfg = load_config(config)
+    try:
+        bundle = load_production_bundle(cfg, alias=alias)
+    except BundleError as exc:
+        typer.echo(f"Drift report failed: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    features = monitored_features(bundle, cfg.drift.top_n_features)
+    if not features:
+        typer.echo(
+            "The production model carries no SHAP ranking, so there is nothing "
+            "to monitor. Re-run `amr benchmark` with an explainable family.",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    records = read_predictions(cfg.paths.predictions_log)
+    try:
+        splits = _load_splits(cfg)
+        reference = reference_rates_from_frame(splits.train.X, features)
+        report = compute_drift(
+            reference,
+            records,
+            psi_threshold=cfg.drift.psi_threshold,
+            reference_scores=bundle.candidate.predict_proba(splits.val.X),
+        )
+    except (DriftInputError, FileNotFoundError, ValueError) as exc:
+        typer.echo(f"Drift report failed: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    paths = write_drift_report(report, cfg.paths.reports_dir)
+    typer.echo(
+        f"{report.n_records} prediction(s) against {report.n_monitored} "
+        f"monitored mutation(s)"
+    )
+    if report.score_ks is not None:
+        typer.echo(f"Score KS: {report.score_ks:.4f} (p={report.score_p_value:.4g})")
+    if report.alert:
+        typer.echo(f"ALERT: drifted mutations: {report.drifted_features[:5]}", err=True)
+    else:
+        typer.echo("No drift above the configured threshold")
+    typer.echo(f"Report written to {paths['html']} and {paths['json']}")
 
 
 @app.command("gwas-report")
