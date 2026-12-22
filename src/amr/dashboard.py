@@ -117,8 +117,23 @@ def main() -> None:
     if shap_global.empty:
         st.info("Pas d'explication SHAP dans cet artefact.")
     else:
-        top = shap_global.head(20).set_index("feature")
-        st.bar_chart(top[top.columns[0]], horizontal=True)
+        # st.bar_chart sorts its index alphabetically, which destroys the
+        # ranking; a progress column keeps the rows in the order given.
+        top = shap_global.head(20)
+        st.dataframe(
+            top,
+            width="stretch",
+            hide_index=True,
+            column_config={
+                "feature": st.column_config.TextColumn("Mutation / gène"),
+                "mean_abs_shap": st.column_config.ProgressColumn(
+                    "Importance (|SHAP| moyen)",
+                    min_value=0.0,
+                    max_value=float(top["mean_abs_shap"].max()),
+                    format="%.3f",
+                ),
+            },
+        )
         st.caption(
             "Importance mesurée sur ce jeu de données. Ce classement ne "
             "démontre pas que ces mutations causent la résistance : il dit sur "
