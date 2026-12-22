@@ -167,7 +167,10 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 
 .stats{display:grid;gap:14px;margin-top:38px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
 .stats > div{border:1px solid var(--edge);background:var(--panel);padding:18px}
+.stat b{display:block;font-family:var(--pixel);font-weight:400;font-size:1.15rem;line-height:1.4;color:var(--green-lit)}
+.stat .sub{display:block;font-size:.88rem;color:var(--text);margin-top:10px}
 .stat small{display:block;font-size:.78rem;color:var(--text-faint);margin-top:12px;line-height:1.6}
+.note{font-size:.8rem;color:var(--text-faint);margin-top:16px}
 
 /* ---------- steps ---------- */
 
@@ -297,26 +300,34 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 
   <section class="band" id="resultats">
     <div class="wrap">
-      <h2>Emplacement : résultats mesurés</h2>
-      <div class="prose"><p>Emplacement : une phrase disant sur quel jeu ces chiffres sont mesurés, et combien d'isolats il contient.</p></div>
+      <h2>Résultats mesurés</h2>
+      <div class="prose">
+        <p>Le modèle est une régression logistique pénalisée. Il retient 71 variables sur les 20 929 qui décrivent un génome.</p>
+        <p>Les chiffres ci-dessous viennent d'un jeu de 929 isolats, dont 154 résistants, lu une seule fois à la fin. Il n'a servi ni à choisir le modèle, ni à fixer le seuil, ni à calibrer les probabilités.</p>
+      </div>
       <div class="stats">
         <div class="stat">
-          <div class="slot"><span class="tag">à remplir</span>valeur</div>
-          <small>Emplacement : nom de la mesure et son intervalle</small>
+          <b>145 / 154</b>
+          <span class="sub">résistants détectés</span>
+          <small>Sensibilité 94,2 %, intervalle 90,5 à 97,5 %. Neuf résistants sont passés inaperçus.</small>
         </div>
         <div class="stat">
-          <div class="slot"><span class="tag">à remplir</span>valeur</div>
-          <small>Emplacement : nom de la mesure et son intervalle</small>
+          <b>4 / 775</b>
+          <span class="sub">fausses alertes</span>
+          <small>Spécificité 99,5 %. Quatre isolats sensibles ont été signalés comme résistants.</small>
         </div>
         <div class="stat">
-          <div class="slot"><span class="tag">à remplir</span>valeur</div>
-          <small>Emplacement : nom de la mesure et son intervalle</small>
+          <b>0,954</b>
+          <span class="sub">qualité du classement</span>
+          <small>Aire sous la courbe précision-rappel, intervalle 0,927 à 0,980. Le hasard donnerait 0,17 sur ce jeu.</small>
         </div>
         <div class="stat">
-          <div class="slot"><span class="tag">à remplir</span>valeur</div>
-          <small>Emplacement : nom de la mesure et son intervalle</small>
+          <b>0,014</b>
+          <span class="sub">écart de calibration</span>
+          <small>Score de Brier, intervalle 0,008 à 0,021. Zéro signifie des probabilités parfaitement fiables.</small>
         </div>
       </div>
+      <p class="note">Intervalles à 95 %, obtenus par rééchantillonnage sur ce même jeu. Seuil de décision : 0,673.</p>
       <p class="caveat">Ces chiffres valent pour des souches proches de celles qui ont servi à l'entraînement. Ils ne sont pas une garantie de performance sur vos isolats : <a href="#limites">les conditions dans lesquelles ils ne tiennent pas</a> sont décrites plus bas.</p>
     </div>
   </section>
