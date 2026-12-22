@@ -309,5 +309,20 @@ def gwas_report(
     typer.echo(f"GWAS report written to {out}")
 
 
+@app.command("dashboard")
+def dashboard(
+    port: Annotated[int, typer.Option("--port")] = 8501,
+) -> None:
+    """Open the read-only dashboard in a browser."""
+    import subprocess
+    import sys
+
+    module = Path(__file__).parent / "dashboard.py"
+    subprocess.run(
+        [sys.executable, "-m", "streamlit", "run", str(module), "--server.port", str(port)],
+        check=True,
+    )
+
+
 def main() -> None:
     app()

@@ -14,7 +14,7 @@ from amr.config import AppConfig, load_config
 from amr.evaluation.calibration import ProbabilityCalibrator
 from amr.monitoring.prediction_log import read_predictions
 from amr.serving.app import create_app
-from amr.serving.bundle import BundleError, ProductionBundle
+from amr.serving.bundle import BundleError, DataMismatchError, ProductionBundle
 
 CONFIG_PATH = Path("configs/ciprofloxacin.yaml")
 SCHEMA = ["f0", "f1", "f2"]
@@ -24,6 +24,9 @@ def _config(tmp_path: Path) -> AppConfig:
     data = load_config(CONFIG_PATH).model_dump()
     data["paths"]["predictions_log"] = str(tmp_path / "logs" / "predictions.jsonl")
     data["paths"]["splits_dir"] = str(tmp_path / "absent_splits")
+    # Absent data: verify_bundle_data has nothing to compare, which is the
+    # deployed case where only the registry is mounted.
+    data["paths"]["processed"] = str(tmp_path / "absent.parquet")
     return AppConfig.model_validate(data)
 
 
@@ -204,3 +207,63 @@ def test_explain_returns_sorted_contributions(
     present = {item["feature"]: item["value"] for item in contributions}
     for name, value in present.items():
         assert value == int(name in {"f0", "f1"})
+
+
+def _write_parquet(path: Path, frame: pd.DataFrame) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    frame.to_parquet(path)
+
+
+def test_api_refuses_to_start_when_local_data_is_not_what_was_trained_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from amr.serving import bundle as bundle_module
+
+    config = _config(tmp_path)
+    _write_parquet(Path(config.paths.processed), pd.DataFrame({"f0": [0, 1]}))
+    bundle = ProductionBundle(
+        candidate=_candidate(),  # carries dataset_sha256 = "d" * 64
+        model_name="ciprofloxacin-resistance",
+        version=3,
+        alias="production",
+        run_id="run-abc",
+    )
+    monkeypatch.setattr(
+        app_module, "load_production_bundle", lambda cfg, alias="production": bundle
+    )
+    assert bundle_module.verify_bundle_data(config, bundle), "expected a mismatch"
+    with pytest.raises(DataMismatchError, match="not trained on"):
+        create_app(config)
+
+
+def test_absent_data_is_not_a_mismatch(tmp_path: Path) -> None:
+    from amr.serving import bundle as bundle_module
+
+    config = _config(tmp_path)  # points at paths that do not exist
+    bundle = ProductionBundle(
+        candidate=_candidate(),
+        model_name="ciprofloxacin-resistance",
+        version=3,
+        alias="production",
+        run_id="run-abc",
+    )
+    assert bundle_module.verify_bundle_data(config, bundle) == []
+
+
+def test_matching_data_is_not_a_mismatch(tmp_path: Path) -> None:
+    from amr.data.hashing import sha256_file
+    from amr.serving import bundle as bundle_module
+
+    config = _config(tmp_path)
+    processed = Path(config.paths.processed)
+    _write_parquet(processed, pd.DataFrame({"f0": [0, 1]}))
+    candidate = _candidate()
+    candidate.dataset_sha256 = sha256_file(processed)
+    bundle = ProductionBundle(
+        candidate=candidate,
+        model_name="ciprofloxacin-resistance",
+        version=3,
+        alias="production",
+        run_id="run-abc",
+    )
+    assert bundle_module.verify_bundle_data(config, bundle) == []

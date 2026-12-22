@@ -9,6 +9,7 @@ from mlflow.tracking import MlflowClient
 
 from amr.benchmark.candidate import Candidate, load_candidate
 from amr.config import AppConfig
+from amr.data.hashing import sha256_file, splits_hash
 
 CANDIDATE_ARTIFACT = "model.joblib"
 
@@ -82,3 +83,40 @@ def monitored_features(bundle: ProductionBundle, top_n: int) -> list[str]:
     if shap_global.empty or "feature" not in shap_global.columns:
         return []
     return [str(name) for name in shap_global["feature"].head(top_n)]
+
+
+class DataMismatchError(BundleError):
+    """The local data is not the data this model was trained on."""
+
+
+def verify_bundle_data(config: AppConfig, bundle: ProductionBundle) -> list[str]:
+    """Compare the local data against the fingerprints recorded at training.
+
+    Data that is absent is not an error: an API container serves predictions
+    without ever mounting the splits. Data that is *present and different* is,
+    because that is the silent failure the fingerprints exist to catch -- splits
+    regenerated with another seed look identical from the outside.
+
+    The config hash is deliberately not compared: it covers the whole config
+    file, so an edit to an unrelated model family would trip it.
+    """
+    problems: list[str] = []
+
+    processed = Path(config.paths.processed)
+    if processed.is_file():
+        current = sha256_file(processed)
+        if bundle.candidate.dataset_sha256 not in {"missing", current}:
+            problems.append(
+                f"dataset {processed} hashes to {current[:16]} but the model was "
+                f"trained on {bundle.candidate.dataset_sha256[:16]}"
+            )
+
+    splits_dir = Path(config.paths.splits_dir)
+    if splits_dir.is_dir() and any(splits_dir.glob("*.parquet")):
+        current = splits_hash(splits_dir)
+        if bundle.candidate.split_sha256 != current:
+            problems.append(
+                f"splits in {splits_dir} hash to {current[:16]} but the model was "
+                f"trained on {bundle.candidate.split_sha256[:16]}"
+            )
+    return problems

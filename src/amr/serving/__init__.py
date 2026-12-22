@@ -1,4 +1,10 @@
-from amr.serving.bundle import BundleError, ProductionBundle, load_production_bundle
+from amr.serving.bundle import (
+    BundleError,
+    DataMismatchError,
+    ProductionBundle,
+    load_production_bundle,
+    verify_bundle_data,
+)
 from amr.serving.ingest import IngestError, read_mutation_list, unknown_features
 from amr.serving.schemas import (
     ExplainRequest,
@@ -12,6 +18,7 @@ from amr.serving.schemas import (
 
 __all__ = [
     "BundleError",
+    "DataMismatchError",
     "ExplainRequest",
     "ExplainResponse",
     "IngestError",
@@ -22,6 +29,7 @@ __all__ = [
     "features_to_frame",
     "features_to_vector",
     "load_production_bundle",
+    "verify_bundle_data",
     "read_mutation_list",
     "unknown_features",
 ]
