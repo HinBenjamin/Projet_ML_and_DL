@@ -19,9 +19,7 @@ def splits_hash(splits_dir: Path) -> str:
     files = sorted(
         p
         for p in directory.iterdir()
-        if p.is_file()
-        and p.suffix == ".parquet"
-        and p.name.startswith(("X_", "y_", "metadata_"))
+        if p.is_file() and p.suffix == ".parquet" and p.name.startswith(("X_", "y_", "metadata_"))
     )
     lines = "".join(f"{path.name}:{sha256_file(path)}\n" for path in files)
     return hashlib.sha256(lines.encode("utf-8")).hexdigest()

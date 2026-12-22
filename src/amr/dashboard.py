@@ -32,9 +32,7 @@ def _production_version(config: AppConfig) -> tuple[int, str] | None:
         from mlflow.tracking import MlflowClient
 
         client = MlflowClient()
-        version = client.get_model_version_by_alias(
-            config.registry.model_name, "production"
-        )
+        version = client.get_model_version_by_alias(config.registry.model_name, "production")
         return int(version.version), str(version.run_id)
     except Exception:  # registry absent or no alias set; the page still works
         return None
@@ -153,9 +151,7 @@ def main() -> None:
         drift_cols[3].metric("p (test KS)", f"{report['score_p_value']:.2e}")
         features = pd.DataFrame(report["features"])
         if not features.empty:
-            st.dataframe(
-                features.sort_values("psi", ascending=False), width="stretch"
-            )
+            st.dataframe(features.sort_values("psi", ascending=False), width="stretch")
 
     st.header("Comparaison des familles de modèles")
     summary = Path(config.paths.reports_dir) / "benchmark_summary.csv"

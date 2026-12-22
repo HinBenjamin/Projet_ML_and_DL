@@ -104,7 +104,5 @@ def reliability_curve_data(
     p = as_probabilities(proba, "proba")
     if len(p) != len(y):
         raise ValueError("proba and y_true must have the same length")
-    prob_true, prob_pred = calibration_curve(
-        y, p, n_bins=n_bins, strategy="quantile"
-    )
+    prob_true, prob_pred = calibration_curve(y, p, n_bins=n_bins, strategy="quantile")
     return np.asarray(prob_pred, dtype=float), np.asarray(prob_true, dtype=float)

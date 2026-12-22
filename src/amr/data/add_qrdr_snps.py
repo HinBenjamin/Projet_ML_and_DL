@@ -182,8 +182,7 @@ def _build_feature_names(
             contig, pos, _ref, alt, _effect, _hgvs_p, _carriers, _values = record
             gene = TARGET_CONTIGS[contig]
             names.append(
-                f"SNP_{_sanitize(gene)}_{_sanitize(base.split('_', 2)[-1])}"
-                f"_{pos}_{_sanitize(alt)}"
+                f"SNP_{_sanitize(gene)}_{_sanitize(base.split('_', 2)[-1])}_{pos}_{_sanitize(alt)}"
             )
 
     # Sécurité : deux ALT différents au même site peuvent produire le même nom.
@@ -205,10 +204,15 @@ def main() -> None:
     parser.add_argument("--csv", required=True, type=Path)
     parser.add_argument("--out-csv", required=True, type=Path)
     parser.add_argument("--out-parquet", required=True, type=Path)
-    parser.add_argument("--min-carriers", type=int, default=5,
-                        help="Nombre minimal d'isolats porteurs (défaut : 5).")
-    parser.add_argument("--max-carriers", type=int, default=0,
-                        help="0 = n_samples - 1 (aucune borne haute).")
+    parser.add_argument(
+        "--min-carriers",
+        type=int,
+        default=5,
+        help="Nombre minimal d'isolats porteurs (défaut : 5).",
+    )
+    parser.add_argument(
+        "--max-carriers", type=int, default=0, help="0 = n_samples - 1 (aucune borne haute)."
+    )
     parser.add_argument("--manifest", type=Path, default=None)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -259,17 +263,19 @@ def main() -> None:
     details = []
     for name, record in zip(names, records, strict=True):
         contig, pos, ref, alt, effect, hgvs_p, carriers, _values = record
-        details.append({
-            "name": name,
-            "contig": contig,
-            "gene": TARGET_CONTIGS[contig],
-            "pos": pos,
-            "ref": ref,
-            "alt": alt,
-            "effect": effect,
-            "hgvs_p": hgvs_p,
-            "carriers": carriers,
-        })
+        details.append(
+            {
+                "name": name,
+                "contig": contig,
+                "gene": TARGET_CONTIGS[contig],
+                "pos": pos,
+                "ref": ref,
+                "alt": alt,
+                "effect": effect,
+                "hgvs_p": hgvs_p,
+                "carriers": carriers,
+            }
+        )
 
     if args.dry_run:
         print(f"CSV : {df.shape}")
@@ -315,11 +321,23 @@ def main() -> None:
     }
     manifest_path = args.manifest or args.out_parquet.with_suffix(".manifest.json")
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
-    print(json.dumps({k: manifest[k] for k in (
-        "n_rows", "n_columns_total", "n_snp_features",
-        "n_pangenome_features", "missing_csv_samples_in_vcf",
-        "min_carriers",
-    )}, indent=2, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                k: manifest[k]
+                for k in (
+                    "n_rows",
+                    "n_columns_total",
+                    "n_snp_features",
+                    "n_pangenome_features",
+                    "missing_csv_samples_in_vcf",
+                    "min_carriers",
+                )
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
     print(f"Manifeste : {manifest_path}")
 
 

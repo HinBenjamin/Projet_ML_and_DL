@@ -64,9 +64,7 @@ class HealthResponse(StrictPayload):
     model_alias: str
 
 
-def features_to_vector(
-    features: Sequence[str], feature_schema: Sequence[str]
-) -> np.ndarray:
+def features_to_vector(features: Sequence[str], feature_schema: Sequence[str]) -> np.ndarray:
     """Turn a sparse list of present mutations into the model's binary vector.
 
     An empty list is valid: an isolate with none of the tracked mutations.
@@ -89,9 +87,7 @@ def features_to_vector(
     return vector
 
 
-def features_to_frame(
-    features: Sequence[str], feature_schema: Sequence[str]
-) -> pd.DataFrame:
+def features_to_frame(features: Sequence[str], feature_schema: Sequence[str]) -> pd.DataFrame:
     """One-row frame with the schema's exact columns and order."""
     vector = features_to_vector(features, feature_schema)
     return pd.DataFrame([vector], columns=list(feature_schema))

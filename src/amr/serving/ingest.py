@@ -34,12 +34,8 @@ def read_mutation_list(path: str | Path) -> list[str]:
         return _from_frame(frame, file_path)
     if suffix in {".txt", ".list", ""}:
         lines = file_path.read_text(encoding="utf-8").splitlines()
-        return _clean(
-            line.strip() for line in lines if line.strip() and not line.startswith("#")
-        )
-    raise IngestError(
-        f"Unsupported extension {suffix!r}: expected .txt, .list, .csv or .tsv"
-    )
+        return _clean(line.strip() for line in lines if line.strip() and not line.startswith("#"))
+    raise IngestError(f"Unsupported extension {suffix!r}: expected .txt, .list, .csv or .tsv")
 
 
 def _from_frame(frame: pd.DataFrame, file_path: Path) -> list[str]:
@@ -71,9 +67,7 @@ def _clean(names: object) -> list[str]:
     return list(seen)
 
 
-def unknown_features(
-    features: Sequence[str], feature_schema: Sequence[str]
-) -> list[str]:
+def unknown_features(features: Sequence[str], feature_schema: Sequence[str]) -> list[str]:
     """Names absent from the training schema, for reporting before a prediction."""
     known = set(feature_schema)
     return sorted({name for name in features if name not in known})

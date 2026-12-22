@@ -61,7 +61,7 @@ def _split_columns(df: pd.DataFrame) -> tuple[list[str], list[str]]:
         else:
             break
 
-    feature_cols = [column for column in df.columns[start + len(drug_cols):]]
+    feature_cols = [column for column in df.columns[start + len(drug_cols) :]]
     if not drug_cols:
         raise ValueError("Aucune colonne de phénotype (-1 = non testé) détectée")
     if not feature_cols:
@@ -174,16 +174,12 @@ def _best_fold_pair(
                 }
             )
 
-    table = pd.DataFrame(rows).sort_values(
-        ["score", "val_fold", "test_fold"], ignore_index=True
-    )
+    table = pd.DataFrame(rows).sort_values(["score", "val_fold", "test_fold"], ignore_index=True)
     best = table.iloc[0]
     return int(best.val_fold), int(best.test_fold), table
 
 
-def _split_stats(
-    metadata: pd.DataFrame, labels: pd.DataFrame, drugs: np.ndarray
-) -> dict:
+def _split_stats(metadata: pd.DataFrame, labels: pd.DataFrame, drugs: np.ndarray) -> dict:
     """Statistiques d'un split (tailles, charge de résistance, par antibiotique)."""
     observed = drugs >= 0
     rates = {}
@@ -192,9 +188,7 @@ def _split_stats(
         column_observed = observed[:, index]
         observed_counts[column] = int(column_observed.sum())
         rates[column] = (
-            float(drugs[column_observed, index].mean())
-            if column_observed.any()
-            else None
+            float(drugs[column_observed, index].mean()) if column_observed.any() else None
         )
 
     return {
@@ -203,9 +197,7 @@ def _split_stats(
         "n_unknown_lineage": int((metadata["lignee"].astype(str) == UNKNOWN_LINEAGE).sum()),
         "n_tested_labels": int(observed.sum()),
         "n_resistant_labels": int((drugs == 1).sum()),
-        "mean_resistant_per_genome": float(
-            pd.Series((drugs == 1).sum(axis=1)).mean()
-        ),
+        "mean_resistant_per_genome": float(pd.Series((drugs == 1).sum(axis=1)).mean()),
         "observed_per_drug": observed_counts,
         "resistance_rate_per_drug": rates,
     }
@@ -243,13 +235,9 @@ def main() -> None:
     eval_indices = np.flatnonzero(n_observed >= args.min_obs_for_balance)
     if len(eval_indices) == 0:
         raise ValueError("Aucun antibiotique ne dépasse le seuil d'observations")
-    overall_rates = np.array(
-        [drugs[drugs[:, i] >= 0, i].mean() for i in eval_indices]
-    )
+    overall_rates = np.array([drugs[drugs[:, i] >= 0, i].mean() for i in eval_indices])
 
-    splitter = StratifiedGroupKFold(
-        n_splits=args.n_splits, shuffle=True, random_state=args.seed
-    )
+    splitter = StratifiedGroupKFold(n_splits=args.n_splits, shuffle=True, random_state=args.seed)
     folds = np.full(len(meta), -1, dtype=int)
     for fold, (_train_idx, test_idx) in enumerate(splitter.split(meta, strata, groups)):
         folds[test_idx] = fold
@@ -257,9 +245,7 @@ def main() -> None:
         raise RuntimeError("Tous les isolats n'ont pas reçu de fold.")
 
     sizes = np.array([(folds == fold).sum() for fold in range(args.n_splits)])
-    fold_counts, fold_resistant = _fold_rates(
-        drugs, eval_indices, folds, args.n_splits
-    )
+    fold_counts, fold_resistant = _fold_rates(drugs, eval_indices, folds, args.n_splits)
     val_fold, test_fold, candidate_table = _best_fold_pair(
         fold_counts,
         fold_resistant,
@@ -284,9 +270,7 @@ def main() -> None:
         raise RuntimeError(f"Groupes présents dans plusieurs splits : {overlap[:10]}")
     if len(pd.unique(meta.loc[split == "train", "groupe"])) + len(
         pd.unique(meta.loc[split == "validation", "groupe"])
-    ) + len(pd.unique(meta.loc[split == "test", "groupe"])) != len(
-        pd.unique(groups)
-    ):
+    ) + len(pd.unique(meta.loc[split == "test", "groupe"])) != len(pd.unique(groups)):
         raise RuntimeError("Groupes dupliqués entre les splits")
 
     args.out.mkdir(parents=True, exist_ok=True)
@@ -312,14 +296,8 @@ def main() -> None:
         assert not X.isna().any().any()
         assert Y.shape == (int(mask.sum()), len(drug_cols))
         assert (Y.isna() == (drugs[mask] < 0)).all().all()
-        assert (
-            part_meta["n_tested"].to_numpy()
-            == Y.notna().sum(axis=1).to_numpy()
-        ).all()
-        assert (
-            part_meta["n_resistant"].to_numpy()
-            == Y.eq(1).sum(axis=1).to_numpy()
-        ).all()
+        assert (part_meta["n_tested"].to_numpy() == Y.notna().sum(axis=1).to_numpy()).all()
+        assert (part_meta["n_resistant"].to_numpy() == Y.eq(1).sum(axis=1).to_numpy()).all()
 
         X.to_parquet(args.out / f"X_{suffix}.parquet", index=False)
         Y.to_parquet(args.out / f"Y_{suffix}.parquet", index=False)
@@ -355,16 +333,12 @@ def main() -> None:
             "n_drugs": int(len(eval_indices)),
             "drugs": [drug_cols[i] for i in eval_indices],
             "overall_resistance_rate": {
-                drug_cols[i]: float(overall_rates[j])
-                for j, i in enumerate(eval_indices)
+                drug_cols[i]: float(overall_rates[j]) for j, i in enumerate(eval_indices)
             },
         },
-        "unknown_handling": (
-            "Chaque isolat 'inconnu' est traité comme un groupe unique (souche)."
-        ),
+        "unknown_handling": ("Chaque isolat 'inconnu' est traité comme un groupe unique (souche)."),
         "group_integrity": (
-            "Aucune lignée connue (ni aucune souche 'inconnu') n'apparaît dans "
-            "plusieurs splits."
+            "Aucune lignée connue (ni aucune souche 'inconnu') n'apparaît dans plusieurs splits."
         ),
         "limitations": [
             "Le split est groupé par lignée, pas par étude : une même étude "

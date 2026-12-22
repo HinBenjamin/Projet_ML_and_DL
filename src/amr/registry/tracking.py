@@ -91,20 +91,13 @@ def log_benchmark(
             }
         )
         mlflow.log_metrics(
-            {
-                f"{name}_mean": float(winner_rows[f"{name}_mean"].mean())
-                for name in METRIC_NAMES
-            }
+            {f"{name}_mean": float(winner_rows[f"{name}_mean"].mean()) for name in METRIC_NAMES}
         )
         if Path(config_path).is_file():
             mlflow.log_artifact(str(config_path), artifact_path="config")
 
-        chosen = result.folds[
-            result.folds["method"] == result.calibration_method
-        ]
-        for (family, seed), group in chosen.groupby(
-            ["family", "seed"], sort=True
-        ):
+        chosen = result.folds[result.folds["method"] == result.calibration_method]
+        for (family, seed), group in chosen.groupby(["family", "seed"], sort=True):
             with mlflow.start_run(nested=True):
                 mlflow.set_tags(
                     {
@@ -126,13 +119,10 @@ def log_benchmark(
                     fold = int(row.fold)
                     fold_metrics[f"fold_{fold}_threshold"] = float(row.threshold)
                     for name in METRIC_NAMES:
-                        fold_metrics[f"fold_{fold}_{name}"] = float(
-                            getattr(row, name)
-                        )
+                        fold_metrics[f"fold_{fold}_{name}"] = float(getattr(row, name))
                 mlflow.log_metrics(fold_metrics)
                 summary_row = result.summary[
-                    (result.summary["family"] == family)
-                    & (result.summary["seed"] == int(seed))
+                    (result.summary["family"] == family) & (result.summary["seed"] == int(seed))
                 ]
                 if not summary_row.empty:
                     first = summary_row.iloc[0]
@@ -228,7 +218,5 @@ def log_candidate(
                 registered_model_name=config.registry.model_name,
             )
             version = int(info.registered_model_version)
-            client.set_registered_model_alias(
-                config.registry.model_name, "staging", str(version)
-            )
+            client.set_registered_model_alias(config.registry.model_name, "staging", str(version))
     return run_id, version

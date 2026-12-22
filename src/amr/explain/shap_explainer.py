@@ -29,9 +29,7 @@ def _check_model_columns(model: Any, X: pd.DataFrame, arg_name: str) -> None:
         )
 
 
-def _align_background(
-    model: Any, background: pd.DataFrame, columns: pd.Index
-) -> pd.DataFrame:
+def _align_background(model: Any, background: pd.DataFrame, columns: pd.Index) -> pd.DataFrame:
     expected = getattr(model, "feature_names_in_", None)
     if expected is not None:
         _check_model_columns(model, background, "background")
@@ -87,9 +85,7 @@ def _tree_shap_matrix(
         explainer = shap.TreeExplainer(model)
         values = explainer.shap_values(X)
     else:
-        explainer = shap.TreeExplainer(
-            model, data=background.to_numpy(dtype=float)
-        )
+        explainer = shap.TreeExplainer(model, data=background.to_numpy(dtype=float))
         values = explainer.shap_values(X.to_numpy(dtype=float))
     if isinstance(values, list):
         return np.asarray(values[-1], dtype=float)
@@ -122,9 +118,7 @@ def linear_shap_values(model: Any, X: pd.DataFrame) -> tuple[np.ndarray, float]:
     coef, intercept = _linear_margin_weights(model)
     X_np = X.to_numpy(dtype=float)
     if X_np.shape[1] != len(coef):
-        raise ValueError(
-            f"Model expects {len(coef)} features, got {X_np.shape[1]}"
-        )
+        raise ValueError(f"Model expects {len(coef)} features, got {X_np.shape[1]}")
     background = X_np.mean(axis=0)
     values = (X_np - background) * coef
     base = intercept + float(coef @ background)

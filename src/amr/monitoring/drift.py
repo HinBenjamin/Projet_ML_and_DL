@@ -37,9 +37,7 @@ class DriftReport:
     def drifted_features(self) -> list[str]:
         if self.features.empty:
             return []
-        return [
-            str(name) for name in self.features.loc[self.features["drifted"], "feature"]
-        ]
+        return [str(name) for name in self.features.loc[self.features["drifted"], "feature"]]
 
 
 def psi_binary(ref_rate: float, cur_rate: float) -> float:
@@ -108,9 +106,7 @@ def compute_drift(
     training split. records are prediction-log entries.
     """
     if not records:
-        raise DriftInputError(
-            "No prediction records to compare: serve some predictions first"
-        )
+        raise DriftInputError("No prediction records to compare: serve some predictions first")
     if not reference_rates:
         raise DriftInputError("No reference prevalences to compare against")
 
@@ -133,9 +129,11 @@ def compute_drift(
                 "drifted": psi > psi_threshold,
             }
         )
-    frame = pd.DataFrame(rows, columns=FEATURE_COLUMNS).sort_values(
-        "psi", ascending=False, kind="mergesort"
-    ).reset_index(drop=True)
+    frame = (
+        pd.DataFrame(rows, columns=FEATURE_COLUMNS)
+        .sort_values("psi", ascending=False, kind="mergesort")
+        .reset_index(drop=True)
+    )
 
     score_ks: float | None = None
     score_p_value: float | None = None
@@ -163,9 +161,7 @@ def compute_drift(
     )
 
 
-def reference_rates_from_frame(
-    X: pd.DataFrame, features: Sequence[str]
-) -> dict[str, float]:
+def reference_rates_from_frame(X: pd.DataFrame, features: Sequence[str]) -> dict[str, float]:
     """Prevalence of each monitored mutation in the training split."""
     missing = [name for name in features if name not in X.columns]
     if missing:

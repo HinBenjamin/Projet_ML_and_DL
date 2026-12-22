@@ -63,9 +63,7 @@ def load_production_bundle(
         try:
             local_path = client.download_artifacts(run_id, CANDIDATE_ARTIFACT, tmp)
         except (MlflowException, OSError) as exc:
-            raise BundleError(
-                f"Run {run_id} has no {CANDIDATE_ARTIFACT} artifact"
-            ) from exc
+            raise BundleError(f"Run {run_id} has no {CANDIDATE_ARTIFACT} artifact") from exc
         candidate = load_candidate(Path(local_path))
 
     return ProductionBundle(

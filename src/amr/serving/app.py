@@ -73,8 +73,7 @@ def create_app(config: AppConfig | None = None, *, alias: str = "production") ->
     mismatches = verify_bundle_data(cfg, bundle)
     if mismatches:
         raise DataMismatchError(
-            "Refusing to serve against data the model was not trained on: "
-            + "; ".join(mismatches)
+            "Refusing to serve against data the model was not trained on: " + "; ".join(mismatches)
         )
     background: dict[str, pd.DataFrame] = {}
     monitored = monitored_features(bundle, cfg.drift.top_n_features)
@@ -105,9 +104,7 @@ def create_app(config: AppConfig | None = None, *, alias: str = "production") ->
 
     @app.get("/health", response_model=HealthResponse)
     def health() -> HealthResponse:
-        return HealthResponse(
-            status="ok", model_version=bundle.version, model_alias=bundle.alias
-        )
+        return HealthResponse(status="ok", model_version=bundle.version, model_alias=bundle.alias)
 
     @app.get("/models/current", response_model=ModelInfo)
     def current_model() -> ModelInfo:

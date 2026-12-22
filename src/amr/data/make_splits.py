@@ -59,23 +59,22 @@ def _best_fold_pair(
             rates = np.array([y[train_mask].mean(), y[val_mask].mean(), y[test_mask].mean()])
             # Priorité au taux de résistance, puis aux proportions.
             score = (
-                10.0 * np.abs(rates - overall).sum()
-                + 2.0 * np.abs(sizes / len(y) - target).sum()
+                10.0 * np.abs(rates - overall).sum() + 2.0 * np.abs(sizes / len(y) - target).sum()
             )
-            rows.append({
-                "val_fold": val_fold,
-                "test_fold": test_fold,
-                "n_train": int(sizes[0]),
-                "n_val": int(sizes[1]),
-                "n_test": int(sizes[2]),
-                "rate_train": float(rates[0]),
-                "rate_val": float(rates[1]),
-                "rate_test": float(rates[2]),
-                "score": float(score),
-            })
-    table = pd.DataFrame(rows).sort_values(
-        ["score", "val_fold", "test_fold"], ignore_index=True
-    )
+            rows.append(
+                {
+                    "val_fold": val_fold,
+                    "test_fold": test_fold,
+                    "n_train": int(sizes[0]),
+                    "n_val": int(sizes[1]),
+                    "n_test": int(sizes[2]),
+                    "rate_train": float(rates[0]),
+                    "rate_val": float(rates[1]),
+                    "rate_test": float(rates[2]),
+                    "score": float(score),
+                }
+            )
+    table = pd.DataFrame(rows).sort_values(["score", "val_fold", "test_fold"], ignore_index=True)
     best = table.iloc[0]
     return int(best.val_fold), int(best.test_fold), table
 
@@ -98,18 +97,14 @@ def main() -> None:
     y = meta["y"].to_numpy()
     overall_rate = float(y.mean())
 
-    splitter = StratifiedGroupKFold(
-        n_splits=args.n_splits, shuffle=True, random_state=args.seed
-    )
+    splitter = StratifiedGroupKFold(n_splits=args.n_splits, shuffle=True, random_state=args.seed)
     folds = np.full(len(meta), -1, dtype=int)
     for fold, (_train_idx, test_idx) in enumerate(splitter.split(meta, y, groups)):
         folds[test_idx] = fold
     if (folds < 0).any():
         raise RuntimeError("Tous les isolats n'ont pas reçu de fold.")
 
-    val_fold, test_fold, table = _best_fold_pair(
-        folds, y, args.n_splits
-    )
+    val_fold, test_fold, table = _best_fold_pair(folds, y, args.n_splits)
     split = np.full(len(meta), "train", dtype=object)
     split[folds == val_fold] = "validation"
     split[folds == test_fold] = "test"
@@ -166,9 +161,7 @@ def main() -> None:
         "group_integrity": "Aucun groupe MLST connu n'apparaît dans plusieurs splits.",
         "candidate_fold_pairs": table.head(10).to_dict(orient="records"),
     }
-    (args.out / "split_summary.json").write_text(
-        json.dumps(summary, indent=2, ensure_ascii=False)
-    )
+    (args.out / "split_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
 
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     print(f"Fichiers écrits dans {args.out}")

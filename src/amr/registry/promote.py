@@ -34,9 +34,7 @@ def _version_for_run(client: MlflowClient, model_name: str, run_id: str) -> int:
         if version.run_id == run_id
     ]
     if not versions:
-        raise PromotionError(
-            f"No version of model {model_name!r} was registered from run {run_id}"
-        )
+        raise PromotionError(f"No version of model {model_name!r} was registered from run {run_id}")
     return max(int(version.version) for version in versions)
 
 
@@ -44,9 +42,7 @@ def _cv_metrics(client: MlflowClient, benchmark_run_id: str) -> dict[str, float]
     metrics = client.get_run(benchmark_run_id).data.metrics
     missing = [source for source in CV_METRIC_SOURCES.values() if source not in metrics]
     if missing:
-        raise PromotionError(
-            f"Benchmark run {benchmark_run_id} is missing CV metrics: {missing}"
-        )
+        raise PromotionError(f"Benchmark run {benchmark_run_id} is missing CV metrics: {missing}")
     return {name: float(metrics[source]) for name, source in CV_METRIC_SOURCES.items()}
 
 
@@ -73,9 +69,7 @@ def promote_candidate(
     version = _version_for_run(client, config.registry.model_name, run_id)
     gate = evaluate_gate(_cv_metrics(client, benchmark_run_id), config.gate)
     if gate.passed:
-        client.set_registered_model_alias(
-            config.registry.model_name, alias, str(version)
-        )
+        client.set_registered_model_alias(config.registry.model_name, alias, str(version))
     return PromotionResult(
         promoted=gate.passed,
         version=version,

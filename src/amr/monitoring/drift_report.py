@@ -32,8 +32,7 @@ def _html(report: DriftReport) -> str:
         else "<p class='ok'>No drift above the configured threshold.</p>"
     )
     score_line = (
-        f"<p>Prediction scores: KS = {report.score_ks:.4f}, "
-        f"p = {report.score_p_value:.4g}</p>"
+        f"<p>Prediction scores: KS = {report.score_ks:.4f}, p = {report.score_p_value:.4g}</p>"
         if report.score_ks is not None and report.score_p_value is not None
         else "<p>Prediction scores: not compared (no reference distribution).</p>"
     )

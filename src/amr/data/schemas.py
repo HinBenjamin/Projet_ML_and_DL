@@ -6,9 +6,7 @@ import numpy as np
 import pandas as pd
 
 
-def as_binary_labels(
-    y: Sequence[object] | np.ndarray, name: str = "y_true"
-) -> np.ndarray:
+def as_binary_labels(y: Sequence[object] | np.ndarray, name: str = "y_true") -> np.ndarray:
     """Return validated 0/1 labels as ints; rejects NaN and fractional values."""
     arr = np.asarray(y)
     if arr.ndim != 1 or arr.size == 0:
@@ -27,9 +25,7 @@ def as_binary_labels(
     return out
 
 
-def as_probabilities(
-    proba: Sequence[object] | np.ndarray, name: str = "proba"
-) -> np.ndarray:
+def as_probabilities(proba: Sequence[object] | np.ndarray, name: str = "proba") -> np.ndarray:
     """Return validated probabilities as float array in [0, 1]."""
     arr = np.asarray(proba)
     if arr.ndim != 1 or arr.size == 0:

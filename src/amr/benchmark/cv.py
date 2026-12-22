@@ -53,9 +53,9 @@ def inner_grouped_split(
     n_splits = max(2, int(round(1.0 / fraction)))
     fit_idx, val_idx = next(
         iter(
-            StratifiedGroupKFold(
-                n_splits=n_splits, shuffle=True, random_state=seed
-            ).split(np.zeros((len(y), 1)), y, groups)
+            StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed).split(
+                np.zeros((len(y), 1)), y, groups
+            )
         )
     )
     return np.asarray(fit_idx), np.asarray(val_idx)
@@ -151,12 +151,14 @@ def run_benchmark(
             row[f"{name}_mean"] = float(values.mean())
             row[f"{name}_std"] = float(values.std(ddof=1)) if len(values) > 1 else 0.0
         summary_rows.append(row)
-    summary = pd.DataFrame(summary_rows).sort_values(
-        ["family", "seed"], kind="mergesort"
-    ).reset_index(drop=True)
-    folds = folds.sort_values(
-        ["family", "seed", "fold", "method"], kind="mergesort"
-    ).reset_index(drop=True)
+    summary = (
+        pd.DataFrame(summary_rows)
+        .sort_values(["family", "seed"], kind="mergesort")
+        .reset_index(drop=True)
+    )
+    folds = folds.sort_values(["family", "seed", "fold", "method"], kind="mergesort").reset_index(
+        drop=True
+    )
 
     return BenchmarkResult(
         folds=folds,
