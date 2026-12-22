@@ -182,6 +182,9 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 .limits{margin-top:36px;max-width:74ch;border-left:2px solid var(--warn);padding-left:clamp(16px,3vw,28px)}
 .limits > div + div{margin-top:28px}
 .limits h3{font-size:.68rem;color:var(--warn);line-height:1.6;margin-bottom:10px}
+.limits p{color:var(--text-soft)}
+.limits .count{color:var(--text-faint);font-size:.82rem}
+.caveat{margin-top:26px;max-width:74ch;border-left:2px solid var(--warn);padding-left:clamp(16px,3vw,28px);color:var(--text-soft)}
 
 /* ---------- empty slots to fill ---------- */
 
@@ -314,33 +317,35 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
           <small>Emplacement : nom de la mesure et son intervalle</small>
         </div>
       </div>
-      <div class="slot" style="margin-top:26px;max-width:74ch">
-        <span class="tag">à remplir — à garder près des chiffres</span>
-        La réserve qui empêche de lire ces chiffres comme une garantie : dans quelles conditions ils ne tiennent pas.
-      </div>
+      <p class="caveat">Ces chiffres valent pour des souches proches de celles qui ont servi à l'entraînement. Ils ne sont pas une garantie de performance sur vos isolats : <a href="#limites">les conditions dans lesquelles ils ne tiennent pas</a> sont décrites plus bas.</p>
     </div>
   </section>
 
   <section class="band" id="limites">
     <div class="wrap">
-      <h2>Emplacement : ce que l'outil ne fait pas</h2>
-      <div class="prose"><p>Emplacement : une phrase expliquant pourquoi ces réserves figurent sur la page plutôt que dans une annexe.</p></div>
+      <h2>Ce que l'outil ne fait pas</h2>
+      <div class="prose"><p>Ces réserves sont ici plutôt qu'en annexe : ce sont elles qui décident si l'outil convient à votre laboratoire.</p></div>
       <div class="limits">
         <div>
-          <h3>Emplacement : la réserve la plus importante</h3>
-          <div class="slot"><span class="tag">à remplir</span>Ce qui se dégrade, de combien, et pour quel type d'utilisateur.</div>
+          <h3>La résistance que l'outil ne voit pas</h3>
+          <p>L'outil repère la résistance portée par les mutations des gènes <i>gyrA</i> et <i>parC</i>. Celle qui vient d'ailleurs lui échappe en grande partie. Sur des lignées absentes de l'entraînement où la résistance est rare, il a détecté 8 isolats résistants sur 28.</p>
+          <p>Abaisser le seuil de décision ne corrige pas ce point. Pour rattraper une dizaine de ces cas, il faudrait accepter 186 fausses alertes de plus. C'est une limite de ce que les données contiennent, pas un réglage à ajuster.</p>
+          <p>Un laboratoire dont les souches résistent par un autre moyen n'obtiendra donc pas les résultats annoncés plus haut.</p>
+          <p class="count">Mesure établie sur 28 isolats résistants : l'écart est net, le pourcentage reste imprécis.</p>
         </div>
         <div>
-          <h3>Emplacement : réserve sur la décision</h3>
-          <div class="slot"><span class="tag">à remplir</span>Comment le seuil a été fixé, et ce qu'il n'arbitre pas.</div>
+          <h3>Le seuil n'est pas un arbitrage clinique</h3>
+          <p>La frontière entre « résistant » et « sensible » est fixée à 0,673. Cette valeur optimise un compromis statistique sur les données de réglage. Le coût d'un résistant manqué et celui d'un sensible traité pour rien n'y ont jamais été pesés, et aucun clinicien ne l'a validée.</p>
         </div>
         <div>
-          <h3>Emplacement : réserve sur la validation</h3>
-          <div class="slot"><span class="tag">à remplir</span>Étendue des données de validation, et ce qui n'a pas été testé.</div>
+          <h3>Une seule source de données</h3>
+          <p>La mesure finale porte sur 929 isolats, dont 154 résistants, issus du même jeu de données que l'entraînement. Aucune validation sur un autre centre, une autre période, ni en conditions réelles.</p>
+          <p>L'épreuve sur lignées inconnues couvre 20 des quelque 520 lignées du jeu. Les souches y sont regroupées par type MLST, pas par parenté génétique fine.</p>
         </div>
         <div>
-          <h3>Emplacement : réserve sur le périmètre</h3>
-          <div class="slot"><span class="tag">à remplir</span>Espèces, molécules et usages couverts, et statut réglementaire.</div>
+          <h3>Un antibiotique, une espèce</h3>
+          <p>L'outil ne traite que la ciprofloxacine chez <i>Escherichia coli</i>. Aucune autre molécule, aucune autre espèce.</p>
+          <p>Ce n'est pas un dispositif médical : il n'a reçu aucun agrément et ne doit pas servir à poser un diagnostic.</p>
         </div>
       </div>
     </div>
