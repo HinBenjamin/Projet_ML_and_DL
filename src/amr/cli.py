@@ -29,6 +29,8 @@ from amr.monitoring.prediction_log import read_predictions
 from amr.registry import log_benchmark, log_candidate
 from amr.registry.mlflow_utils import dataset_sha256, split_sha256
 from amr.registry.promote import PromotionError, promote_candidate
+from amr.run.folder import create_run_folder
+from amr.run.steps import EtapeError, enchainer
 from amr.serving.bundle import (
     BundleError,
     load_production_bundle,
@@ -160,6 +162,42 @@ def benchmark(
             )
     typer.echo(f"Benchmark run: {benchmark_run_id}")
     typer.echo(f"Candidate run: {candidate_run_id} | model version: {version}")
+
+
+@app.command("run")
+def run(
+    config: Annotated[Path, typer.Option("--config", "-c")] = Path("configs/ciprofloxacin.yaml"),
+    runs_dir: Annotated[Path, typer.Option("--runs-dir")] = Path("runs"),
+) -> None:
+    """Run the whole chain for one target and write a run folder.
+
+    Never promotes: the gate is evaluated and reported, putting a model in
+    production stays a deliberate `amr promote`.
+    """
+    cfg = load_config(config)
+    folder = create_run_folder(cfg, config, root=runs_dir)
+    typer.echo(f"Dossier d'execution : {folder.path}")
+    try:
+        resultat = enchainer(cfg, config, folder)
+    except EtapeError as exc:
+        typer.echo(f"Echec : {exc}", err=True)
+        typer.echo(f"Journal : {folder.log_path}", err=True)
+        raise typer.Exit(code=1) from exc
+
+    for etape in resultat.etapes_faites:
+        typer.echo(f"  faite   {etape}")
+    for etape in resultat.etapes_sautees:
+        typer.echo(f"  sautee  {etape} (deja a jour)")
+    verdict = resultat.verdict_barriere
+    if verdict is not None:
+        typer.echo("Barriere : " + ("franchie" if verdict.passed else "refusee"))
+        if not verdict.passed:
+            typer.echo(
+                "  Rien n'a ete promu. Un refus est un resultat : lisez la fiche.",
+                err=True,
+            )
+    typer.echo(f"Fiche : {folder.fiche_path}")
+    typer.echo(f"Journal : {folder.log_path}")
 
 
 @app.command("promote")

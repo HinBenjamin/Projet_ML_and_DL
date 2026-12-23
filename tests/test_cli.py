@@ -371,3 +371,114 @@ def test_dashboard_command_launches_streamlit(monkeypatch: pytest.MonkeyPatch) -
     assert calls[0][1:4] == ["-m", "streamlit", "run"]
     assert calls[0][4].endswith("dashboard.py")
     assert "9999" in calls[0]
+
+
+# --- La commande run --------------------------------------------------------
+
+
+def _doublures_run(monkeypatch, pr_auc: float = 0.95):
+    """Remplace par des doublures tout ce qui coûterait une heure."""
+    import amr.run.steps as etapes
+
+    class _Candidat:
+        threshold = 0.5
+        subgroups = pd.DataFrame(
+            {
+                "group": ["ST131"],
+                "n": [160],
+                "n_positive": [67],
+                "recall": [0.95],
+                "specificity": [0.99],
+            }
+        )
+
+    class _Issue:
+        summary = pd.DataFrame(
+            [{"family": "lasso", "seed": 42, "pr_auc_mean": pr_auc,
+              "brier_mean": 0.02, "recall_mean": 0.93, "f1_mean": 0.93}]
+        )
+        folds = pd.DataFrame([{"fold": 0}])
+        calibration_method = "sigmoid"
+
+    monkeypatch.setattr(etapes, "load_splits", lambda cfg: object())
+    monkeypatch.setattr(etapes, "run_benchmark", lambda cfg, splits: _Issue())
+    monkeypatch.setattr(etapes, "select_winner", lambda result: "lasso")
+    monkeypatch.setattr(etapes, "train_candidate", lambda *a, **k: _Candidat())
+    monkeypatch.setattr(etapes, "load_candidate", lambda chemin: _Candidat())
+    monkeypatch.setattr(etapes, "save_candidate", lambda cand, chemin: None)
+    monkeypatch.setattr(etapes, "baseline_gap", lambda result: None)
+    monkeypatch.setattr(etapes, "_lancer", lambda cmd, folder, etape: None)
+    monkeypatch.setattr(etapes, "_figure_acp", lambda config, folder: None)
+
+
+def test_run_ecrit_un_dossier_et_se_termine_sans_erreur(tmp_path, monkeypatch):
+    config = _config_file(tmp_path, processed=tmp_path / "donnees.parquet")
+    (tmp_path / "donnees.parquet").write_bytes(b"pas un vrai parquet")
+    (tmp_path / "splits").mkdir(exist_ok=True)
+    _doublures_run(monkeypatch)
+
+    resultat = runner.invoke(
+        app, ["run", "--config", str(config), "--runs-dir", str(tmp_path / "runs")]
+    )
+
+    assert resultat.exit_code == 0, resultat.output
+    dossier = next((tmp_path / "runs").glob("20*"))
+    assert (dossier / "fiche.html").exists()
+    assert (dossier / "journal.txt").exists()
+    assert (dossier / "config.yaml").exists()
+
+
+def test_run_ne_promeut_jamais(tmp_path, monkeypatch):
+    config = _config_file(tmp_path, processed=tmp_path / "donnees.parquet")
+    (tmp_path / "donnees.parquet").write_bytes(b"pas un vrai parquet")
+    (tmp_path / "splits").mkdir(exist_ok=True)
+    _doublures_run(monkeypatch)
+
+    def _interdit(*a, **k):
+        raise AssertionError("run ne doit jamais promouvoir")
+
+    monkeypatch.setattr(cli_module, "promote_candidate", _interdit)
+
+    resultat = runner.invoke(
+        app, ["run", "--config", str(config), "--runs-dir", str(tmp_path / "runs")]
+    )
+
+    assert resultat.exit_code == 0, resultat.output
+
+
+def test_run_sort_sans_erreur_quand_la_barriere_refuse(tmp_path, monkeypatch):
+    # Un refus est un resultat, pas une panne.
+    config = _config_file(tmp_path, processed=tmp_path / "donnees.parquet")
+    (tmp_path / "donnees.parquet").write_bytes(b"pas un vrai parquet")
+    (tmp_path / "splits").mkdir(exist_ok=True)
+    _doublures_run(monkeypatch, pr_auc=0.50)
+
+    resultat = runner.invoke(
+        app, ["run", "--config", str(config), "--runs-dir", str(tmp_path / "runs")]
+    )
+
+    assert resultat.exit_code == 0, resultat.output
+    dossier = next((tmp_path / "runs").glob("20*"))
+    assert "refusé" in (dossier / "fiche.html").read_text(encoding="utf-8")
+
+
+def test_run_signale_l_echec_d_une_etape(tmp_path, monkeypatch):
+    config = _config_file(tmp_path, processed=tmp_path / "donnees.parquet")
+    (tmp_path / "donnees.parquet").write_bytes(b"pas un vrai parquet")
+    (tmp_path / "splits").mkdir(exist_ok=True)
+    _doublures_run(monkeypatch)
+    import amr.run.steps as etapes
+
+    def _echoue(cmd, folder, etape):
+        raise etapes.EtapeError("decoupage a echoue (code 1)")
+
+    monkeypatch.setattr(etapes, "_lancer", _echoue)
+
+    resultat = runner.invoke(
+        app, ["run", "--config", str(config), "--runs-dir", str(tmp_path / "runs")]
+    )
+
+    assert resultat.exit_code == 1
+    # Le journal doit survivre a l'echec, c'est tout son interet.
+    dossier = next((tmp_path / "runs").glob("20*"))
+    assert (dossier / "journal.txt").exists()
