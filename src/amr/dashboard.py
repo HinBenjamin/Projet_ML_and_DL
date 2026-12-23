@@ -382,6 +382,13 @@ def main() -> None:
     with suivi:
         _monitoring(config)
 
+    st.divider()
+    st.caption(
+        'Ce tableau de bord décrit le modèle servi. Pour la présentation du '
+        'projet — ce que fait l'outil, ses limites, sa méthode — voir '
+        '[la page du projet](https://hinbenjamin.github.io/Projet_ML_and_DL/).'
+    )
+
 
 if __name__ == "__main__":
     main()
