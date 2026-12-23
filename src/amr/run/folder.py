@@ -44,9 +44,14 @@ def create_run_folder(
         suffixe += 1
 
     figures_dir = path / "figures"
-    stamps_dir = path / "temoins"
-    for repertoire in (path, figures_dir, stamps_dir):
+    # Les temoins vivent HORS du dossier d'execution, et sont partages par
+    # toutes les executions de la meme cible. Dans le dossier, chaque
+    # execution repartirait d'un dossier vide et plus rien ne serait jamais
+    # saute : la reprise ne servirait a rien.
+    stamps_dir = root / ".temoins" / config.dataset
+    for repertoire in (path, figures_dir):
         repertoire.mkdir(parents=True)
+    stamps_dir.mkdir(parents=True, exist_ok=True)
 
     (path / "config.yaml").write_text(
         Path(config_path).read_text(encoding="utf-8"), encoding="utf-8"

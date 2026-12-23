@@ -68,3 +68,167 @@ def test_l_ordre_des_entrees_ne_change_pas_l_empreinte(tmp_path):
     deux.write_text("b", encoding="utf-8")
 
     assert empreinte_entrees([un, deux]) == empreinte_entrees([deux, un])
+
+
+# --- Tache 4 : l'enchainement ------------------------------------------------
+
+from dataclasses import dataclass  # noqa: E402
+
+import pandas as pd  # noqa: E402
+import yaml  # noqa: E402
+
+from amr.config import load_config  # noqa: E402
+from amr.run.folder import create_run_folder  # noqa: E402
+from amr.run.steps import (  # noqa: E402
+    commande_decoupage,
+    commande_nettoyage,
+    enchainer,
+    lire_note,
+)
+
+MODELE = Path("configs/ciprofloxacin.yaml")
+
+
+def _config(tmp_path, avec_raw=False):
+    brut = yaml.safe_load(MODELE.read_text(encoding="utf-8"))
+    processed = tmp_path / "donnees.parquet"
+    processed.write_bytes(b"pas un vrai parquet")
+    splits = tmp_path / "splits"
+    splits.mkdir(exist_ok=True)
+    brut["paths"]["processed"] = str(processed)
+    brut["paths"]["splits_dir"] = str(splits)
+    brut["paths"]["reports_dir"] = str(tmp_path / "reports")
+    if avec_raw:
+        vcf = tmp_path / "variants.vcf"
+        vcf.write_text("##fileformat=VCFv4.2\n", encoding="utf-8")
+        csv = tmp_path / "isolats.csv"
+        csv.write_text("sra\nSRR1\n", encoding="utf-8")
+        brut["raw"] = {"vcf": str(vcf), "csv": str(csv)}
+    chemin = tmp_path / "ciprofloxacin.yaml"
+    chemin.write_text(yaml.safe_dump(brut), encoding="utf-8")
+    return load_config(chemin), chemin
+
+
+@dataclass
+class _FauxBenchmark:
+    summary: pd.DataFrame
+    folds: pd.DataFrame
+    calibration_method: str = "sigmoid"
+
+
+def _doublures(monkeypatch, pr_auc=0.95):
+    """Remplace tout ce qui coûte une heure par des doublures."""
+    import amr.run.steps as etapes
+
+    resume = pd.DataFrame(
+        [{"family": "lasso", "seed": 42, "pr_auc_mean": pr_auc,
+          "brier_mean": 0.02, "recall_mean": 0.93, "f1_mean": 0.93}]
+    )
+    faux = _FauxBenchmark(summary=resume, folds=pd.DataFrame([{"fold": 0}]))
+    monkeypatch.setattr(etapes, "load_splits", lambda cfg: object())
+    monkeypatch.setattr(etapes, "run_benchmark", lambda cfg, splits: faux)
+    monkeypatch.setattr(etapes, "select_winner", lambda result: "lasso")
+    monkeypatch.setattr(etapes, "train_candidate", lambda *a, **k: object())
+    monkeypatch.setattr(etapes, "save_candidate", lambda cand, chemin: None)
+    monkeypatch.setattr(etapes, "baseline_gap", lambda result: None)
+    appels: list[list[str]] = []
+
+    def _faux_lancer(cmd, folder, etape):
+        appels.append(cmd)
+
+    monkeypatch.setattr(etapes, "_lancer", _faux_lancer)
+    return appels
+
+
+def test_sans_section_raw_la_chaine_demarre_au_parquet(tmp_path, monkeypatch):
+    config, chemin = _config(tmp_path)
+    appels = _doublures(monkeypatch)
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+
+    resultat = enchainer(config, chemin, folder)
+
+    assert "nettoyage" not in resultat.etapes_faites
+    assert "benchmark" in resultat.etapes_faites
+    assert not any("add_qrdr_snps" in " ".join(c) for c in appels)
+
+
+def test_avec_section_raw_le_nettoyage_est_lance(tmp_path, monkeypatch):
+    config, chemin = _config(tmp_path, avec_raw=True)
+    appels = _doublures(monkeypatch)
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+
+    resultat = enchainer(config, chemin, folder)
+
+    assert "nettoyage" in resultat.etapes_faites
+    assert any("add_qrdr_snps" in " ".join(c) for c in appels)
+
+
+def test_la_commande_de_nettoyage_reprend_les_chemins_de_la_config(tmp_path):
+    import sys
+
+    config, _ = _config(tmp_path, avec_raw=True)
+
+    cmd = commande_nettoyage(config)
+
+    assert cmd[:3] == [sys.executable, "-m", "amr.data.add_qrdr_snps"]
+    assert "--vcf" in cmd and str(config.raw.vcf) in cmd
+    assert "--out-parquet" in cmd and str(config.paths.processed) in cmd
+
+
+def test_la_commande_de_decoupage_vise_le_dossier_de_la_config(tmp_path):
+    config, _ = _config(tmp_path)
+
+    cmd = commande_decoupage(config)
+
+    # make_splits, pas make_3way_splits_all_snp : c'est celui dont les sorties
+    # correspondent a splits_dir des configurations livrees.
+    assert cmd[:3] == [__import__("sys").executable, "-m", "amr.data.make_splits"]
+    assert "--out" in cmd and str(config.paths.splits_dir) in cmd
+
+
+def test_une_etape_sautee_est_notee_dans_le_journal(tmp_path, monkeypatch):
+    config, chemin = _config(tmp_path)
+    _doublures(monkeypatch)
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+    enchainer(config, chemin, folder)
+
+    second = create_run_folder(config, chemin, root=tmp_path / "runs")
+    # Les temoins sont partages entre executions d'une meme cible : la seconde
+    # doit donc tout sauter sans qu'on lui passe quoi que ce soit.
+    assert second.stamps_dir == folder.stamps_dir
+    resultat = enchainer(config, chemin, second)
+
+    assert resultat.etapes_sautees
+    assert "sautee" in second.log_path.read_text(encoding="utf-8")
+
+
+def test_la_barriere_est_evaluee_sans_promouvoir(tmp_path, monkeypatch):
+    config, chemin = _config(tmp_path)
+    _doublures(monkeypatch, pr_auc=0.50)
+    import amr.registry.promote as promote
+
+    def _interdit(*a, **k):
+        raise AssertionError("run ne doit jamais promouvoir")
+
+    monkeypatch.setattr(promote, "promote_candidate", _interdit)
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+
+    resultat = enchainer(config, chemin, folder)
+
+    assert resultat.verdict_barriere is not None
+    assert resultat.verdict_barriere.passed is False
+
+
+def test_la_note_est_lue_a_cote_de_la_config(tmp_path):
+    (tmp_path / "ciprofloxacin.yaml").write_text("dataset: x\n", encoding="utf-8")
+    (tmp_path / "ciprofloxacin.md").write_text(
+        "La ciprofloxacine est une fluoroquinolone. [source]", encoding="utf-8"
+    )
+
+    assert "fluoroquinolone" in lire_note(tmp_path / "ciprofloxacin.yaml")
+
+
+def test_note_absente_rend_none(tmp_path):
+    (tmp_path / "cefotaxime.yaml").write_text("dataset: x\n", encoding="utf-8")
+
+    assert lire_note(tmp_path / "cefotaxime.yaml") is None

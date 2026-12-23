@@ -9,10 +9,28 @@ ce témoin concorde *et* que sa sortie est là.
 from __future__ import annotations
 
 import hashlib
+import subprocess
+import sys
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
+import pandas as pd
+
+from amr.benchmark import (
+    baseline_gap,
+    run_benchmark,
+    save_candidate,
+    select_winner,
+    train_candidate,
+)
+from amr.config import AppConfig
 from amr.data.hashing import sha256_file
+from amr.data.loader import load_splits
+from amr.registry.gate import GateResult, evaluate_gate
+from amr.registry.promote import CV_METRIC_SOURCES
+from amr.run.folder import RunFolder, append_log
 
 ABSENT = "absent"
 
@@ -51,3 +69,164 @@ def doit_sauter(nom_etape: str, empreinte: str, sortie: Path, stamps_dir: Path) 
     if not temoin.is_file() or not Path(sortie).exists():
         return False
     return temoin.read_text(encoding="utf-8").strip() == empreinte
+
+
+# --- L'enchaînement ---------------------------------------------------------
+
+NETTOYAGE = "nettoyage"
+DECOUPAGE = "decoupage"
+VALIDATION = "validation"
+BENCHMARK = "benchmark"
+BARRIERE = "barriere"
+
+
+@dataclass
+class ChainResult:
+    etapes_faites: list[str] = field(default_factory=list)
+    etapes_sautees: list[str] = field(default_factory=list)
+    verdict_barriere: GateResult | None = None
+    # Au-dela du plan : les taches 6 et 7 en ont besoin pour la fiche, et rien
+    # d'autre ne les porte.
+    ecart_baseline: dict[str, Any] | None = None
+    candidate: Any = None
+
+
+class EtapeError(RuntimeError):
+    """Une étape lancée en sous-processus a échoué."""
+
+
+def commande_nettoyage(config: AppConfig) -> list[str]:
+    assert config.raw is not None
+    processed = Path(config.paths.processed)
+    return [
+        sys.executable, "-m", "amr.data.add_qrdr_snps",
+        "--vcf", str(config.raw.vcf),
+        "--csv", str(config.raw.csv),
+        "--out-csv", str(processed.with_suffix(".csv")),
+        "--out-parquet", str(processed),
+        "--min-carriers", str(config.raw.min_carriers),
+        "--max-carriers", str(config.raw.max_carriers),
+    ]
+
+
+def commande_decoupage(config: AppConfig) -> list[str]:
+    """make_splits, pas make_3way_splits_all_snp.
+
+    Le plan nommait le second ; ses sorties par defaut visent
+    data/splits_all_snp_3way, alors que les configurations livrees attendent
+    celles de make_splits. On ne passe ni --n-splits ni --seed : le n_splits de
+    la configuration est le nombre de plis de validation croisee, une autre
+    grandeur que le nombre de folds du decoupage.
+    """
+    return [
+        sys.executable, "-m", "amr.data.make_splits",
+        "--data", str(config.paths.processed),
+        "--out", str(config.paths.splits_dir),
+    ]
+
+
+def lire_note(config_path: Path) -> str | None:
+    """La note écrite à la main à côté de la configuration, ou None."""
+    note = Path(config_path).with_suffix(".md")
+    return note.read_text(encoding="utf-8") if note.is_file() else None
+
+
+def _lancer(cmd: list[str], folder: RunFolder, etape: str) -> None:
+    """Lance un sous-processus et recopie toute sa sortie dans le journal."""
+    append_log(folder, f"etape {etape} : lancement de {' '.join(cmd)}")
+    issue = subprocess.run(cmd, capture_output=True, text=True)
+    for flux, texte in (("sortie", issue.stdout), ("erreurs", issue.stderr)):
+        if texte:
+            append_log(folder, f"etape {etape} : {flux} :\n{texte.rstrip()}")
+    if issue.returncode != 0:
+        append_log(folder, f"etape {etape} : ECHEC, code {issue.returncode}")
+        raise EtapeError(f"{etape} a echoue (code {issue.returncode})")
+
+
+def _cv_metrics(resume: pd.DataFrame, famille: str) -> dict[str, float]:
+    """Les métriques de validation croisée du gagnant, pour la barrière."""
+    lignes = resume[resume["family"] == famille]
+    return {
+        cle: float(lignes[colonne].mean()) for cle, colonne in CV_METRIC_SOURCES.items()
+    }
+
+
+@dataclass
+class _ResumeSeul:
+    """De quoi rappeler baseline_gap quand le benchmark a été sauté."""
+
+    summary: pd.DataFrame
+
+
+def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainResult:
+    """Enchaîne les étapes, en sautant celles qui sont déjà à jour.
+
+    Ne promeut jamais : la barrière est évaluée et rapportée, mettre un modèle
+    en production reste un geste délibéré.
+    """
+    resultat = ChainResult()
+    reports_dir = Path(config.paths.reports_dir)
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    processed = Path(config.paths.processed)
+    splits_dir = Path(config.paths.splits_dir)
+    resume_csv = reports_dir / "benchmark_summary.csv"
+
+    def _etape(nom: str, entrees: list[Path], sortie: Path) -> bool:
+        """Vrai s'il faut vraiment faire l'étape."""
+        empreinte = empreinte_entrees(entrees)
+        if doit_sauter(nom, empreinte, sortie, folder.stamps_dir):
+            append_log(folder, f"etape {nom} : sautee, deja a jour")
+            resultat.etapes_sautees.append(nom)
+            return False
+        return True
+
+    def _finir(nom: str, entrees: list[Path]) -> None:
+        marquer_faite(nom, empreinte_entrees(entrees), folder.stamps_dir)
+        append_log(folder, f"etape {nom} : terminee")
+        resultat.etapes_faites.append(nom)
+
+    if config.raw is not None:
+        entrees = [Path(config.raw.vcf), Path(config.raw.csv)]
+        if _etape(NETTOYAGE, entrees, processed):
+            _lancer(commande_nettoyage(config), folder, NETTOYAGE)
+            _finir(NETTOYAGE, entrees)
+    else:
+        append_log(folder, "etape nettoyage : absente, la config n'a pas de section raw")
+
+    if _etape(DECOUPAGE, [processed], splits_dir):
+        _lancer(commande_decoupage(config), folder, DECOUPAGE)
+        _finir(DECOUPAGE, [processed])
+
+    # Validation : pas de fichier de sortie, donc jamais sautee. Elle est
+    # rapide, et c'est elle qui dit tot qu'un decoupage est inutilisable.
+    splits = load_splits(config)
+    append_log(folder, "etape validation : splits charges")
+    resultat.etapes_faites.append(VALIDATION)
+
+    entrees_benchmark = [processed]
+    if _etape(BENCHMARK, entrees_benchmark, reports_dir / "candidate.joblib"):
+        issue = run_benchmark(config, splits)
+        gagnant = select_winner(issue)
+        resultat.candidate = train_candidate(
+            config, splits, family=gagnant, calibration_method=issue.calibration_method
+        )
+        issue.summary.to_csv(resume_csv, index=False)
+        issue.folds.to_csv(reports_dir / "benchmark_folds.csv", index=False)
+        save_candidate(resultat.candidate, reports_dir / "candidate.joblib")
+        resume = issue.summary
+        _finir(BENCHMARK, entrees_benchmark)
+    else:
+        resume = pd.read_csv(resume_csv) if resume_csv.is_file() else pd.DataFrame()
+        gagnant = select_winner(_ResumeSeul(resume)) if not resume.empty else None
+
+    if gagnant is not None and not resume.empty:
+        resultat.ecart_baseline = baseline_gap(_ResumeSeul(resume))
+        resultat.verdict_barriere = evaluate_gate(_cv_metrics(resume, gagnant), config.gate)
+        verdict = "franchie" if resultat.verdict_barriere.passed else "refusee"
+        append_log(folder, f"etape barriere : {verdict}")
+        append_log(folder, resultat.verdict_barriere.summary())
+        resultat.etapes_faites.append(BARRIERE)
+    else:
+        append_log(folder, "etape barriere : impossible, aucun resume de benchmark")
+
+    return resultat
