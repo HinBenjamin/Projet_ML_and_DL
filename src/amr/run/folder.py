@@ -1,0 +1,76 @@
+"""Le dossier qu'une exécution laisse derrière elle.
+
+Tout ce qu'il faut pour comprendre ce qui a tourné, et pour le refaire : la
+configuration telle qu'elle a servi, l'empreinte de ses entrées, le journal,
+la fiche et les figures. Le journal est en texte nu, pour être collé dans un
+rapport de bug sans se battre avec la mise en forme.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from amr.config import AppConfig
+from amr.registry.mlflow_utils import config_hash, dataset_sha256, split_sha256
+
+
+@dataclass(frozen=True)
+class RunFolder:
+    path: Path
+    log_path: Path
+    fiche_path: Path
+    figures_dir: Path
+    stamps_dir: Path
+
+
+def create_run_folder(
+    config: AppConfig,
+    config_path: Path,
+    root: Path = Path("runs"),
+    now: datetime | None = None,
+) -> RunFolder:
+    """Crée le dossier d'une exécution et y fige sa configuration."""
+    quand = now or datetime.now()
+    base = f"{quand:%Y-%m-%d-%H%M}-{config.dataset}"
+    path = root / base
+    # Deux executions dans la meme minute arrivent des qu'une etape est sautee :
+    # sans suffixe, la seconde ecraserait le journal de la premiere.
+    suffixe = 2
+    while path.exists():
+        path = root / f"{base}-{suffixe}"
+        suffixe += 1
+
+    figures_dir = path / "figures"
+    stamps_dir = path / "temoins"
+    for repertoire in (path, figures_dir, stamps_dir):
+        repertoire.mkdir(parents=True)
+
+    (path / "config.yaml").write_text(
+        Path(config_path).read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    empreintes = {
+        "dataset": dataset_sha256(config),
+        "splits": split_sha256(config),
+        "config": config_hash(config),
+    }
+    (path / "empreintes.json").write_text(
+        json.dumps(empreintes, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+
+    return RunFolder(
+        path=path,
+        log_path=path / "journal.txt",
+        fiche_path=path / "fiche.html",
+        figures_dir=figures_dir,
+        stamps_dir=stamps_dir,
+    )
+
+
+def append_log(folder: RunFolder, ligne: str) -> None:
+    """Ajoute une ligne horodatée au journal, en texte nu."""
+    horodatage = datetime.now().isoformat(timespec="seconds")
+    with folder.log_path.open("a", encoding="utf-8") as handle:
+        handle.write(f"{horodatage}  {ligne}\n")
