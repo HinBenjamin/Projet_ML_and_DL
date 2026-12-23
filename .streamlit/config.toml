@@ -1,0 +1,11 @@
+# Same palette as the Quarto slides (slides/custom.scss): teal accent on slate
+# text, so the demo and the presentation look like one project.
+[theme]
+base = "light"
+primaryColor = "#0f766e"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f8fafc"
+textColor = "#0f172a"
+
+[browser]
+gatherUsageStats = false

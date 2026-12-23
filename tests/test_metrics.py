@@ -14,6 +14,7 @@ def test_binary_metrics_known_confusion_matrix():
     assert m["specificity"] == pytest.approx(2 / 3)
     assert m["accuracy"] == pytest.approx(0.6)
     assert m["f1"] == pytest.approx(0.5)
+    assert (m["tp"], m["fn"], m["fp"], m["tn"]) == (1.0, 1.0, 1.0, 2.0)
     assert m["brier"] == pytest.approx(np.mean((np.array(proba) - np.array(y)) ** 2))
     assert set(m) == {
         "accuracy",
@@ -26,6 +27,10 @@ def test_binary_metrics_known_confusion_matrix():
         "pr_auc",
         "brier",
         "threshold",
+        "tn",
+        "fp",
+        "fn",
+        "tp",
     }
 
 
