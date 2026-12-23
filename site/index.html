@@ -131,7 +131,11 @@ h1{font-size:clamp(1.3rem,2.9vw,2.1rem);line-height:1.45;margin:22px 0 0;max-wid
 .matrix span[data-on]{background:var(--green)}
 .matrix span[data-key]{background:var(--violet)}
 @media (prefers-reduced-motion:no-preference){
-  .matrix span{animation:pop .4s steps(3) both;animation-delay:calc(var(--col) * 18ms)}
+    /* backwards, pas both : une fois l'animation finie la cellule reprend son
+     etat normal, donc elle reste visible meme si l'animation ne tourne jamais
+     (onglet en arriere-plan, economie d'energie). Le contenu ne doit pas
+     dependre d'une animation pour s'afficher. */
+  .matrix span{animation:pop .4s steps(3) backwards;animation-delay:calc(var(--col) * 18ms)}
 }
 @keyframes pop{from{opacity:0}to{opacity:1}}
 
