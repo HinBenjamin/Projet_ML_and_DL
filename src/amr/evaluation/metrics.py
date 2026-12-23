@@ -8,6 +8,7 @@ from sklearn.metrics import (
     average_precision_score,
     balanced_accuracy_score,
     brier_score_loss,
+    confusion_matrix,
     f1_score,
     precision_recall_curve,
     precision_score,
@@ -35,6 +36,9 @@ def binary_metrics(
 ) -> dict[str, float]:
     y, p = _validate_binary(y_true, proba)
     pred = (p >= threshold).astype(int)
+    # Counts, not only rates: a confusion matrix cannot be rebuilt from rates
+    # alone without the class sizes, and every reader of a metric asks for it.
+    tn, fp, fn, tp = confusion_matrix(y, pred, labels=[0, 1]).ravel()
     return {
         "accuracy": float(accuracy_score(y, pred)),
         "balanced_accuracy": float(balanced_accuracy_score(y, pred)),
@@ -46,6 +50,10 @@ def binary_metrics(
         "pr_auc": float(average_precision_score(y, p)),
         "brier": float(brier_score_loss(y, p)),
         "threshold": float(threshold),
+        "tn": float(tn),
+        "fp": float(fp),
+        "fn": float(fn),
+        "tp": float(tp),
     }
 
 

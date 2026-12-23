@@ -1,7 +1,10 @@
 ---
 title: "Prédire la résistance aux antibiotiques chez *Escherichia coli*"
 subtitle: "Du choix de la molécule à l'interprétation — de la ciprofloxacine aux 48 antibiotiques"
-author: "Benjamin HIN"
+author:
+  - "Benjamin HIN"
+  - "Alexandre AITOUR"
+  - "Baptiste JACQUET"
 date: "2026"
 date-format: "YYYY"
 format:

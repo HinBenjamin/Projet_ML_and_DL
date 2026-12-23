@@ -320,6 +320,17 @@ uv run python -m amr.data.make_splits       # crée data/splits_snp_3way/
 
 Exécuter les notebooks de haut en bas. Des exports HTML / PDF sont disponibles à côté de chaque notebook pour une lecture sans exécution.
 
+### 7.4 Démo
+
+Le dashboard lit ce que le benchmark a produit (`reports/candidate.joblib`) :
+
+```bash
+uv run amr benchmark          # écrit reports/candidate.joblib
+uv run amr dashboard          # http://localhost:8501
+```
+
+La même page se déploie en Hugging Face Space : voir `space/README.md`.
+
 ---
 
 ## 8. Structure du dépôt
@@ -371,8 +382,8 @@ Projet_ML_and_DL/
 
 ## Équipe
 
-- **Benjamin HIN**
-- **Alexandre AITOUR**
-- **Baptiste JACQUET**
+- [ ] **Benjamin HIN**
+- [ ] **Alexandre AITOUR**
+- [ ] **Baptiste JACQUET**
 
 Projet réalisé dans le cadre d'un cours de Machine Learning / Deep Learning.

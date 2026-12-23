@@ -88,3 +88,29 @@ def test_baseline_tree_is_a_family_but_never_a_candidate() -> None:
     model = make_model(BASELINE_FAMILY, {"max_depth": 2}, seed=42)
     assert isinstance(model, DecisionTreeClassifier)
     assert model.max_depth == 2
+
+
+def test_param_grid_without_lists_is_a_single_combination() -> None:
+    from amr.models import param_grid
+
+    assert param_grid({"C": 0.05, "max_iter": 5000}) == [{"C": 0.05, "max_iter": 5000}]
+
+
+def test_param_grid_expands_every_combination() -> None:
+    from amr.models import param_grid
+
+    grid = param_grid({"C": [0.1, 1.0], "max_depth": [2, 3], "max_iter": 500})
+    assert len(grid) == 4
+    assert all(combo["max_iter"] == 500 for combo in grid)
+    assert {(c["C"], c["max_depth"]) for c in grid} == {
+        (0.1, 2),
+        (0.1, 3),
+        (1.0, 2),
+        (1.0, 3),
+    }
+
+
+def test_param_grid_of_an_empty_config_still_yields_one_fit() -> None:
+    from amr.models import param_grid
+
+    assert param_grid({}) == [{}]

@@ -107,3 +107,58 @@ def test_run_benchmark_nested_cv_without_test_access() -> None:
         assert np.isfinite(result.summary[f"{name}_mean"]).all()
     assert result.folds["threshold"].between(0.0, 1.0).all()
     assert result.folds["pr_auc"].between(0.0, 1.0).all()
+
+
+def test_select_on_inner_keeps_the_better_candidate() -> None:
+    from amr.benchmark.cv import select_on_inner
+
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame(rng.integers(0, 2, size=(120, 4)), columns=list("abcd"))
+    y = X["a"].to_numpy()  # perfectly predictable from one feature
+    # C=1e-6 shrinks the lasso to nothing; C=1.0 can fit. The search must notice.
+    model, chosen = select_on_inner(
+        "lasso",
+        {"C": [1e-6, 1.0], "max_iter": 2000},
+        X.iloc[:80],
+        y[:80],
+        X.iloc[80:],
+        y[80:],
+        seed=42,
+    )
+    assert chosen["C"] == 1.0
+    assert model is not None
+
+
+def test_select_on_inner_does_one_fit_when_nothing_is_searched() -> None:
+    import amr.benchmark.cv as cv_module
+    from amr.benchmark.cv import select_on_inner
+
+    rng = np.random.default_rng(1)
+    X = pd.DataFrame(rng.integers(0, 2, size=(60, 3)), columns=list("abc"))
+    y = X["a"].to_numpy()
+    calls = []
+    real = cv_module.make_model
+
+    def counting(family, params=None, seed=42):
+        calls.append(params)
+        return real(family, params, seed=seed)
+
+    cv_module.make_model = counting
+    try:
+        _, chosen = select_on_inner(
+            "lasso", {"C": 0.5, "max_iter": 500}, X.iloc[:40], y[:40], X.iloc[40:], y[40:], 42
+        )
+    finally:
+        cv_module.make_model = real
+    assert len(calls) == 1, "a config without lists must not cost extra fits"
+    assert chosen == {"C": 0.5, "max_iter": 500}
+
+
+def test_benchmark_records_the_hyperparameters_it_chose() -> None:
+    import json
+
+    config = _config()
+    result = run_benchmark(config, _splits(), families=["lasso"])
+    assert "params" in result.folds.columns
+    chosen = {json.loads(p)["C"] for p in result.folds["params"]}
+    assert chosen <= set(config.models.lasso["C"])
