@@ -18,6 +18,20 @@ class PathsConfig(StrictModel):
     reports_dir: Path
 
 
+class RawConfig(StrictModel):
+    """Inputs the cleaning step reads, before any parquet exists.
+
+    Optional: the shipped configs start at an already-cleaned parquet, and
+    adding a required field here would stop them loading.
+    """
+
+    vcf: Path
+    csv: Path
+    # Defaults mirror add_qrdr_snps.py, so wiring it up changes no behaviour.
+    min_carriers: int = Field(default=5, ge=0)
+    max_carriers: int = Field(default=0, ge=0)
+
+
 class BenchmarkConfig(StrictModel):
     n_splits: int = Field(ge=2)
     inner_val_fraction: float = Field(gt=0, lt=1)
@@ -62,6 +76,7 @@ class DriftConfig(StrictModel):
 class AppConfig(StrictModel):
     dataset: str
     paths: PathsConfig
+    raw: RawConfig | None = None
     target: str = "y"
     groups_column: str = "mlst_group"
     n_features: int = Field(ge=1)
