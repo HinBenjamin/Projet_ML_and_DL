@@ -17,7 +17,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from amr.benchmark.cv import BenchmarkResult
+from amr.benchmark.cv import BenchmarkResult, inner_grouped_split, select_on_inner
 from amr.config import AppConfig
 from amr.data.hashing import sha256_file, splits_hash
 from amr.data.loader import Splits
@@ -30,7 +30,7 @@ from amr.evaluation.calibration import (
 from amr.evaluation.metrics import best_threshold, binary_metrics
 from amr.evaluation.subgroups import subgroup_metrics
 from amr.explain.shap_explainer import UnsupportedExplainerError, explain_global
-from amr.models import BASELINE_FAMILY, FAMILIES, make_model
+from amr.models import BASELINE_FAMILY, FAMILIES, make_model, param_grid
 
 SHAP_COLUMNS = ["feature", "mean_abs_shap"]
 
@@ -127,8 +127,22 @@ def _fit_final_model(
     family: str,
 ) -> Any:
     params = dict(getattr(config.models, family))
-    model = make_model(family, params, seed=config.benchmark.final_seed)
-    model.fit(splits.train.X, splits.train.y.to_numpy())
+    seed = config.benchmark.final_seed
+    X = splits.train.X
+    y = splits.train.y.to_numpy()
+
+    chosen = param_grid(params)[0]
+    if len(param_grid(params)) > 1:
+        # Same choice the outer folds measured, made on an inner split of train
+        # so val stays untouched for the calibrator and the threshold.
+        fit_idx, inner_idx = inner_grouped_split(
+            y, splits.train.groups.to_numpy(), config.benchmark.inner_val_fraction, seed
+        )
+        _, chosen = select_on_inner(
+            family, params, X.iloc[fit_idx], y[fit_idx], X.iloc[inner_idx], y[inner_idx], seed
+        )
+    model = make_model(family, chosen, seed=seed)
+    model.fit(X, y)  # refit on all of train once the setting is fixed
     return model
 
 

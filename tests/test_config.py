@@ -18,9 +18,12 @@ def test_load_ciprofloxacin_config():
     assert cfg.benchmark.inner_val_fraction == pytest.approx(0.15)
     assert cfg.benchmark.seeds == [42, 43, 44]
     assert cfg.benchmark.final_seed == 42
-    assert cfg.models.lasso["C"] == 0.05
-    assert cfg.models.pca_lr["n_components"] == 50
-    assert cfg.models.pls_lr["n_components"] == 10
+    # Lists are searched on the inner split; each still contains the value the
+    # notebook used, so the previous setting stays reachable.
+    assert cfg.models.lasso["C"] == [0.01, 0.05, 0.2]
+    assert cfg.models.pca_lr["n_components"] == [20, 50, 100]
+    assert cfg.models.pls_lr["n_components"] == [5, 10, 20]
+    assert cfg.models.baseline_tree == {"max_depth": 2}, "the baseline must stay fixed"
     assert cfg.gate.min_pr_auc_cv == 0.90
     assert cfg.gate.max_brier_calibrated_cv == 0.10
     assert cfg.gate.min_recall_cv == 0.85

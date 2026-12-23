@@ -13,11 +13,14 @@ benchmark:
   seeds: [42, 43, 44]
   final_seed: 42
 models:
-  lasso: {C: 0.05, max_iter: 5000}
-  pca_lr: {n_components: 50, C: 1.0, max_iter: 5000}
-  pls_lr: {n_components: 10, C: 1.0, max_iter: 5000}
-  random_forest: {}
-  xgboost: {}
+  # A list is searched on the inner split of each outer fold; a scalar is fixed.
+  # Each extra value multiplies the benchmark's fit count, so keep these short.
+  lasso: {C: [0.01, 0.05, 0.2], max_iter: 5000}
+  pca_lr: {n_components: [20, 50, 100], C: 1.0, max_iter: 5000}
+  pls_lr: {n_components: [5, 10, 20], C: 1.0, max_iter: 5000}
+  random_forest: {min_samples_leaf: [1, 5]}
+  xgboost: {max_depth: [3, 6]}
+  # Never searched: the baseline has to stay dumb to be worth comparing against.
   baseline_tree: {max_depth: 2}
 gate:
   min_pr_auc_cv: 0.90

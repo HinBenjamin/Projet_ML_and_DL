@@ -3,6 +3,7 @@ from amr.models.factories import (
     FAMILIES,
     STOCHASTIC_FAMILIES,
     make_model,
+    param_grid,
 )
 
-__all__ = ["BASELINE_FAMILY", "FAMILIES", "STOCHASTIC_FAMILIES", "make_model"]
+__all__ = ["BASELINE_FAMILY", "FAMILIES", "STOCHASTIC_FAMILIES", "make_model", "param_grid"]

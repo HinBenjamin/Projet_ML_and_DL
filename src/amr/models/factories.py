@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from itertools import product
 from typing import Any
 
 import numpy as np
@@ -41,6 +42,24 @@ class PLSTransformer(PLSRegression):
     def fit_transform(self, X: Any, y: Any = None, **fit_params: Any) -> np.ndarray:
         self.fit(X, y, **fit_params)
         return np.asarray(self.transform(X))
+
+
+def param_grid(params: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Every combination a config entry asks for.
+
+    A list value is a set of candidates to search, a scalar is a fixed value,
+    so a config with no lists yields exactly one combination and nothing
+    changes for it.
+    """
+    searched = {k: list(v) for k, v in params.items() if isinstance(v, list)}
+    fixed = {k: v for k, v in params.items() if not isinstance(v, list)}
+    if not searched:
+        return [fixed]
+    names = sorted(searched)
+    return [
+        {**fixed, **dict(zip(names, values, strict=True))}
+        for values in product(*(searched[name] for name in names))
+    ]
 
 
 def make_model(family: str, params: Mapping[str, Any] | None = None, seed: int = 42) -> Any:

@@ -1,18 +1,20 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+import json
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 import pandas as pd
+from sklearn.metrics import average_precision_score
 from sklearn.model_selection import StratifiedGroupKFold
 
 from amr.config import AppConfig
 from amr.data.loader import Splits
 from amr.evaluation.calibration import ProbabilityCalibrator
 from amr.evaluation.metrics import best_threshold, binary_metrics
-from amr.models import FAMILIES, STOCHASTIC_FAMILIES, make_model
+from amr.models import FAMILIES, STOCHASTIC_FAMILIES, make_model, param_grid
 
 METRIC_NAMES = (
     "accuracy",
@@ -61,6 +63,40 @@ def inner_grouped_split(
     return np.asarray(fit_idx), np.asarray(val_idx)
 
 
+def select_on_inner(
+    family: str,
+    params: Mapping[str, Any],
+    X_fit: pd.DataFrame,
+    y_fit: np.ndarray,
+    X_inner: pd.DataFrame,
+    y_inner: np.ndarray,
+    seed: int,
+) -> tuple[Any, dict[str, Any]]:
+    """Fit every candidate on X_fit, keep the one with the best inner PR-AUC.
+
+    This is what makes the cross-validation nested: the outer fold never takes
+    part in choosing hyperparameters, so the metric it reports still measures
+    the whole procedure. A config with no list values yields one candidate and
+    this costs exactly one fit, as before.
+
+    The inner split also carries the calibrator and the threshold, so those are
+    fitted on data that picked the hyperparameters. That inflates the inner
+    numbers, never the outer ones, which are the numbers reported.
+    """
+    best_model: Any = None
+    best_params: dict[str, Any] = {}
+    best_score = -np.inf
+    for candidate in param_grid(params):
+        model = make_model(family, candidate, seed=seed)
+        model.fit(X_fit, y_fit)
+        if len(np.unique(y_inner)) < 2:  # nothing to score; first candidate wins
+            return model, candidate
+        score = float(average_precision_score(y_inner, model.predict_proba(X_inner)[:, 1]))
+        if score > best_score:
+            best_model, best_params, best_score = model, candidate, score
+    return best_model, best_params
+
+
 def run_benchmark(
     config: AppConfig,
     splits: Splits,
@@ -107,8 +143,9 @@ def run_benchmark(
                 X_outer = X.iloc[outer_test_idx]
                 y_outer = y[outer_test_idx]
 
-                model = make_model(family, params, seed=int(seed))
-                model.fit(X_fit, y_fit)
+                model, chosen = select_on_inner(
+                    family, params, X_fit, y_fit, X_inner, y_inner, int(seed)
+                )
                 proba_inner = model.predict_proba(X_inner)[:, 1]
                 proba_outer = model.predict_proba(X_outer)[:, 1]
 
@@ -125,6 +162,7 @@ def run_benchmark(
                             "fold": fold,
                             "method": method,
                             "threshold": threshold,
+                            "params": json.dumps(chosen, sort_keys=True),
                             **{name: metrics[name] for name in METRIC_NAMES},
                         }
                     )
