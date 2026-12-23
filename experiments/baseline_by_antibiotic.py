@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import sys
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -26,7 +27,6 @@ from sklearn.metrics import average_precision_score
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.tree import DecisionTreeClassifier
 
-from amr.config import load_config
 from amr.models import make_model
 
 SOURCE = "data/processed/ecoli_all_snp.parquet"
@@ -44,10 +44,23 @@ def feature_columns() -> list[str]:
     return [n for n in pq.read_schema(SOURCE).names if n not in drugs | meta]
 
 
+def merged(prior: pd.DataFrame, rows: list[dict]) -> pd.DataFrame:
+    """Earlier drugs are kept; only the ones recomputed in this run are replaced."""
+    done = {r["drug"] for r in rows}
+    kept = prior[~prior["drug"].isin(done)] if not prior.empty else prior
+    return pd.concat([kept, pd.DataFrame(rows)], ignore_index=True)
+
+
 def main() -> None:
     drugs = sys.argv[1:] or ["aztreonam"]
     features = feature_columns()
-    lasso_params = dict(load_config("configs/ciprofloxacin.yaml").models.lasso)
+    # Fixed on purpose, not read from the config: the config now holds a search
+    # grid, and the first six antibiotics were measured at C=0.05. Following
+    # the config would make the later drugs incomparable with them.
+    lasso_params = {"C": 0.05, "max_iter": 5000}
+    # Keep earlier drugs: the run is long enough that nobody should have to
+    # redo it to add one. Drugs named again are recomputed, not duplicated.
+    prior = pd.read_csv(OUT) if Path(OUT).is_file() else pd.DataFrame()
     rows = []
 
     for drug in drugs:
@@ -88,9 +101,9 @@ def main() -> None:
                     flush=True,
                 )
         print(f"  {drug} done in {time.time() - started:.0f} s", flush=True)
-        pd.DataFrame(rows).to_csv(OUT, index=False)  # checkpoint after each drug
+        merged(prior, rows).to_csv(OUT, index=False)  # checkpoint after each drug
 
-    table = pd.DataFrame(rows)
+    table = merged(prior, rows)
     if table.empty:
         print("nothing scored")
         return
