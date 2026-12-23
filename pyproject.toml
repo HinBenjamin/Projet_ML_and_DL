@@ -1,0 +1,39 @@
+[project]
+name = "amr-intelligence"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy", "pandas", "pyarrow", "pyyaml", "pydantic>=2", "pandera",
+    "scikit-learn", "xgboost", "shap", "mlflow>=3", "scipy",
+    "matplotlib", "joblib", "fastapi", "uvicorn", "streamlit", "typer",
+]
+
+[dependency-groups]
+dev = ["pytest", "hypothesis", "httpx", "ruff", "mypy"]
+
+[project.scripts]
+amr = "amr.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/amr"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: tests lents sur les donnees reelles"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+ignore_missing_imports = true
+warn_unused_ignores = true

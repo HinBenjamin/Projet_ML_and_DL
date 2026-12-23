@@ -16,7 +16,7 @@ Les sites multi-alléliques sont éclatés : chaque ALT devient une feature dist
 avec sa propre annotation protéique.
 
 Exemple :
-    python src/add_qrdr_snps.py \
+    uv run python -m amr.data.add_qrdr_snps \
         --vcf data/raw/Ecoli_AMR_GenotypePhenotype/vcf_files/qrdr/qrdr_non_silent.vcf \
         --csv data/processed/ecoli_ciprofloxacin.csv \
         --out-csv data/processed/ecoli_ciprofloxacin_snp.csv \
@@ -31,15 +31,15 @@ import gzip
 import json
 import re
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 
 # Contigs du pangénome associés aux mécanismes de résistance aux quinolones.
 # Les noms de gènes sont ceux du pangénome (Roary), pas les noms canoniques.
-TARGET_CONTIGS: Dict[str, str] = {
+TARGET_CONTIGS: dict[str, str] = {
     "LMHECDEF_04343": "gyrA",
     "LMHECDEF_04466": "gyrB",
     "LMHECDEF_01124": "parC",
@@ -57,15 +57,15 @@ def _open_text(path: Path):
     """Ouvre un fichier texte, gzip ou non."""
     if path.suffix == ".gz":
         return gzip.open(path, "rt")
-    return open(path, "rt")
+    return open(path)
 
 
-def _parse_ann_by_allele(info: str) -> Dict[str, Tuple[str, str, str]]:
+def _parse_ann_by_allele(info: str) -> dict[str, tuple[str, str, str]]:
     """Retourne {allèle ALT: (effet, gène, HGVS.p)} depuis INFO/ANN de snpEff."""
     match = re.search(r"(?:^|;)ANN=([^;]+)", info)
     if not match:
         return {}
-    annotations: Dict[str, Tuple[str, str, str]] = {}
+    annotations: dict[str, tuple[str, str, str]] = {}
     for ann in match.group(1).split(","):
         fields = ann.split("|")
         if len(fields) < 11:
@@ -84,7 +84,7 @@ def _sanitize(value: str) -> str:
     return value.strip("_")
 
 
-def _read_samples(vcf_path: Path) -> List[str]:
+def _read_samples(vcf_path: Path) -> list[str]:
     """Lit la ligne #CHROM du VCF et retourne les noms d'échantillons."""
     with _open_text(vcf_path) as handle:
         for line in handle:
@@ -93,14 +93,17 @@ def _read_samples(vcf_path: Path) -> List[str]:
     raise ValueError(f"Ligne #CHROM introuvable dans {vcf_path}")
 
 
+VariantRecord = tuple[str, int, str, str, str, str, int, np.ndarray]
+
+
 def _iter_variants(
     vcf_path: Path,
-    sample_index: Dict[str, int],
-    sample_ids: List[str],
-    target_contigs: Dict[str, str],
+    sample_index: dict[str, int],
+    sample_ids: list[str],
+    target_contigs: dict[str, str],
     min_carriers: int,
     max_carriers: int,
-) -> Iterable[Tuple[str, int, str, str, str, str, str, int, np.ndarray]]:
+) -> Iterable[VariantRecord]:
     """Parcourt le VCF et yield les allèles ALT ciblés encodés en 0/1.
 
     Yields:
@@ -127,7 +130,7 @@ def _iter_variants(
             gt_index = fmt.index("GT") if "GT" in fmt else 0
 
             # Génotypes des seuls échantillons présents dans le CSV.
-            genotypes: List[str] = []
+            genotypes: list[str] = []
             for sra in sample_ids:
                 j = sample_index.get(sra)
                 if j is None:
@@ -158,8 +161,8 @@ def _iter_variants(
 
 
 def _build_feature_names(
-    records: List[Tuple[str, int, str, str, str, str, str, int, np.ndarray]],
-) -> List[str]:
+    records: list[VariantRecord],
+) -> list[str]:
     """Construit des noms uniques du type SNP_gyrA_Ser83Leu."""
     base_names = []
     for contig, _pos, _ref, _alt, _effect, hgvs_p, _carriers, _values in records:
@@ -171,18 +174,20 @@ def _build_feature_names(
         base_names.append(f"SNP_{_sanitize(gene)}_{_sanitize(label)}")
 
     counts = Counter(base_names)
-    names: List[str] = []
-    for base, record in zip(base_names, records):
+    names: list[str] = []
+    for base, record in zip(base_names, records, strict=True):
         if counts[base] == 1:
             names.append(base)
         else:
             contig, pos, _ref, alt, _effect, _hgvs_p, _carriers, _values = record
             gene = TARGET_CONTIGS[contig]
-            names.append(f"SNP_{_sanitize(gene)}_{_sanitize(base.split('_', 2)[-1])}_{pos}_{_sanitize(alt)}")
+            names.append(
+                f"SNP_{_sanitize(gene)}_{_sanitize(base.split('_', 2)[-1])}_{pos}_{_sanitize(alt)}"
+            )
 
     # Sécurité : deux ALT différents au même site peuvent produire le même nom.
-    seen: Dict[str, int] = {}
-    unique: List[str] = []
+    seen: dict[str, int] = {}
+    unique: list[str] = []
     for name in names:
         if name not in seen:
             seen[name] = 1
@@ -199,10 +204,15 @@ def main() -> None:
     parser.add_argument("--csv", required=True, type=Path)
     parser.add_argument("--out-csv", required=True, type=Path)
     parser.add_argument("--out-parquet", required=True, type=Path)
-    parser.add_argument("--min-carriers", type=int, default=5,
-                        help="Nombre minimal d'isolats porteurs (défaut : 5).")
-    parser.add_argument("--max-carriers", type=int, default=0,
-                        help="0 = n_samples - 1 (aucune borne haute).")
+    parser.add_argument(
+        "--min-carriers",
+        type=int,
+        default=5,
+        help="Nombre minimal d'isolats porteurs (défaut : 5).",
+    )
+    parser.add_argument(
+        "--max-carriers", type=int, default=0, help="0 = n_samples - 1 (aucune borne haute)."
+    )
     parser.add_argument("--manifest", type=Path, default=None)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -242,7 +252,7 @@ def main() -> None:
         )
 
     names = _build_feature_names(records)
-    data = {name: r[7] for name, r in zip(names, records)}
+    data = {name: r[7] for name, r in zip(names, records, strict=True)}
     snp_df = pd.DataFrame(data)
     snp_df.insert(0, "sra", sample_ids)
 
@@ -251,19 +261,21 @@ def main() -> None:
     out[snp_cols] = out[snp_cols].fillna(0).astype(np.uint8)
 
     details = []
-    for name, record in zip(names, records):
+    for name, record in zip(names, records, strict=True):
         contig, pos, ref, alt, effect, hgvs_p, carriers, _values = record
-        details.append({
-            "name": name,
-            "contig": contig,
-            "gene": TARGET_CONTIGS[contig],
-            "pos": pos,
-            "ref": ref,
-            "alt": alt,
-            "effect": effect,
-            "hgvs_p": hgvs_p,
-            "carriers": carriers,
-        })
+        details.append(
+            {
+                "name": name,
+                "contig": contig,
+                "gene": TARGET_CONTIGS[contig],
+                "pos": pos,
+                "ref": ref,
+                "alt": alt,
+                "effect": effect,
+                "hgvs_p": hgvs_p,
+                "carriers": carriers,
+            }
+        )
 
     if args.dry_run:
         print(f"CSV : {df.shape}")
@@ -309,11 +321,23 @@ def main() -> None:
     }
     manifest_path = args.manifest or args.out_parquet.with_suffix(".manifest.json")
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False))
-    print(json.dumps({k: manifest[k] for k in (
-        "n_rows", "n_columns_total", "n_snp_features",
-        "n_pangenome_features", "missing_csv_samples_in_vcf",
-        "min_carriers",
-    )}, indent=2, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                k: manifest[k]
+                for k in (
+                    "n_rows",
+                    "n_columns_total",
+                    "n_snp_features",
+                    "n_pangenome_features",
+                    "missing_csv_samples_in_vcf",
+                    "min_carriers",
+                )
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
     print(f"Manifeste : {manifest_path}")
 
 

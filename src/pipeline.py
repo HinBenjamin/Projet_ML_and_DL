@@ -11,9 +11,10 @@ Chaque antibiotique est donc traité comme un problème binaire séparé :
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Any
 
 import joblib
 import numpy as np
@@ -59,8 +60,7 @@ def prepare_data_for_atb(
 
         if atb not in Y.columns:
             raise KeyError(
-                f"'{atb}' absent de Y_{split}. "
-                f"Colonnes disponibles : {Y.columns.tolist()}"
+                f"'{atb}' absent de Y_{split}. Colonnes disponibles : {Y.columns.tolist()}"
             )
         if len(X) != len(Y):
             raise ValueError(
@@ -79,8 +79,7 @@ def prepare_data_for_atb(
 
         if n < min_samples:
             raise ValueError(
-                f"{atb}/{split} : seulement {n} individus testés "
-                f"(< min_samples={min_samples})."
+                f"{atb}/{split} : seulement {n} individus testés (< min_samples={min_samples})."
             )
 
         X_atb = X.loc[mask].reset_index(drop=True)
@@ -88,8 +87,7 @@ def prepare_data_for_atb(
 
         if y_atb.nunique() < 2:
             raise ValueError(
-                f"{atb}/{split} : une seule classe présente "
-                f"({sorted(y_atb.unique().tolist())})."
+                f"{atb}/{split} : une seule classe présente ({sorted(y_atb.unique().tolist())})."
             )
 
         prepared[split] = (X_atb, y_atb)
@@ -111,10 +109,7 @@ def _best_threshold(
     elif metric == "recall_at_precision":
         scores = np.where(prec >= min_precision, rec, -1.0)
     else:
-        raise ValueError(
-            "metric doit être 'f1' ou 'recall_at_precision', "
-            f"reçu : {metric!r}"
-        )
+        raise ValueError(f"metric doit être 'f1' ou 'recall_at_precision', reçu : {metric!r}")
 
     if len(thr) == 0:
         return 0.5, 0.0, 0.0, 0.0
@@ -168,8 +163,8 @@ class AntibioticResult:
     best_model_name: str
     best_threshold: float
     best_model: object
-    shap_values: Optional[object] = None
-    feature_importance: Optional[pd.DataFrame] = None
+    shap_values: object | None = None
+    feature_importance: pd.DataFrame | None = None
 
 
 def run_antibiotic_pipeline(
@@ -179,7 +174,7 @@ def run_antibiotic_pipeline(
     threshold_metric: str = "f1",
     compute_shap: bool = True,
     shap_background: int = 1000,
-    save_dir: Optional[Path] = None,
+    save_dir: Path | None = None,
     random_state: int = 42,
     verbose: bool = True,
 ) -> AntibioticResult:
@@ -202,19 +197,14 @@ def run_antibiotic_pipeline(
 
     if verbose:
         print(f"\n=== {atb} ===")
-        print(
-            f"n_train={len(X_train)} | n_val={len(X_val)} | "
-            f"n_test={len(X_test)}"
-        )
+        print(f"n_train={len(X_train)} | n_val={len(X_val)} | n_test={len(X_test)}")
         print(
             "prévalence train/val/test = "
             f"{y_train.mean():.2%} / {y_val.mean():.2%} / "
             f"{y_test.mean():.2%}"
         )
 
-    pos_weight = float(
-        (y_train == 0).sum() / max((y_train == 1).sum(), 1)
-    )
+    pos_weight = float((y_train == 0).sum() / max((y_train == 1).sum(), 1))
 
     factories = {
         "xgb": lambda: XGBClassifier(
@@ -244,23 +234,18 @@ def run_antibiotic_pipeline(
         ),
     }
 
-    fitted: dict[str, object] = {}
+    fitted: dict[str, Any] = {}
     metrics_val: dict[str, dict[str, float]] = {}
 
     for name in models_to_try:
         if name not in factories:
-            raise ValueError(
-                f"Modèle inconnu : {name!r}. "
-                f"Choix possibles : {sorted(factories)}"
-            )
+            raise ValueError(f"Modèle inconnu : {name!r}. Choix possibles : {sorted(factories)}")
 
         model = factories[name]()
         model.fit(X_train, y_train)
 
         proba_val = model.predict_proba(X_val)[:, 1]
-        threshold, *_ = _best_threshold(
-            y_val, proba_val, metric=threshold_metric
-        )
+        threshold, *_ = _best_threshold(y_val, proba_val, metric=threshold_metric)
         metrics_val[name] = _metrics_dict(y_val, proba_val, threshold)
         fitted[name] = model
 
@@ -277,10 +262,7 @@ def run_antibiotic_pipeline(
     best_model = fitted[best_name]
 
     if verbose:
-        print(
-            f"  → meilleur modèle : {best_name} "
-            f"(seuil validation = {best_threshold:.3f})"
-        )
+        print(f"  → meilleur modèle : {best_name} (seuil validation = {best_threshold:.3f})")
 
     # Chaque modèle est évalué avec son propre seuil de validation.
     metrics_test: dict[str, dict[str, float]] = {}
