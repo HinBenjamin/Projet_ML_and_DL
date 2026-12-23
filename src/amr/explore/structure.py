@@ -91,6 +91,19 @@ def table_lignees(
         frame[groups_column],
         threshold=threshold,
     )
+    return table_depuis_subgroups(brut)
+
+
+def table_depuis_subgroups(brut: pd.DataFrame) -> pd.DataFrame:
+    """La même table, depuis un artefact qui porte déjà ses sous-groupes.
+
+    Candidate.subgroups est exactement la sortie de subgroup_metrics : la
+    chaîne s'en sert plutôt que de refaire les prédictions.
+    """
+    if brut.empty:
+        return pd.DataFrame(
+            columns=["lignee", "n_isolats", "prevalence", "rappel", "specificite"]
+        )
     return pd.DataFrame(
         {
             "lignee": brut["group"],

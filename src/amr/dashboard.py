@@ -68,7 +68,10 @@ STYLE = """
   html, body, [class*="css"] { font-family: "JetBrains Mono", ui-monospace, monospace; }
   h1, h2, h3 { font-family: "Silkscreen", monospace; letter-spacing: 0; line-height: 1.5; }
   h1 { color: #e7e7ea; font-size: 1.5rem; }
-  h2 { color: #e7e7ea; font-size: 1.05rem; border-bottom: 1px solid #26262b; padding-bottom: 0.4em; }
+  h2 {
+    color: #e7e7ea; font-size: 1.05rem;
+    border-bottom: 1px solid #26262b; padding-bottom: 0.4em;
+  }
   h3 { color: #4ade80; font-size: 0.8rem; }
   [data-testid="stMetric"] {
     background: #111113; border: 1px solid #26262b;
@@ -80,7 +83,9 @@ STYLE = """
     /* Silkscreen est large : sans cela un libellé comme « SENSIBLE » est tronqué. */
     white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
   }
-  [data-testid="stMetricValue"] > div { white-space: normal; overflow: visible; text-overflow: clip; }
+  [data-testid="stMetricValue"] > div {
+    white-space: normal; overflow: visible; text-overflow: clip;
+  }
   [data-testid="stMetricLabel"] { color: #a1a1aa; }
   [data-testid="stCaptionContainer"] { color: #71717a; }
   [data-testid="stDataFrame"] { border: 1px solid #26262b; }

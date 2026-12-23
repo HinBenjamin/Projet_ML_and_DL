@@ -20,6 +20,7 @@ import pandas as pd
 
 from amr.benchmark import (
     baseline_gap,
+    load_candidate,
     run_benchmark,
     save_candidate,
     select_winner,
@@ -28,8 +29,10 @@ from amr.benchmark import (
 from amr.config import AppConfig
 from amr.data.hashing import sha256_file
 from amr.data.loader import load_splits
+from amr.explore.structure import acp_par_lignee, ecrire_figure_acp, table_depuis_subgroups
 from amr.registry.gate import GateResult, evaluate_gate
 from amr.registry.promote import CV_METRIC_SOURCES
+from amr.run.fiche import rendre_fiche
 from amr.run.folder import RunFolder, append_log
 
 ABSENT = "absent"
@@ -78,6 +81,8 @@ DECOUPAGE = "decoupage"
 VALIDATION = "validation"
 BENCHMARK = "benchmark"
 BARRIERE = "barriere"
+ACP = "acp"
+FICHE = "fiche"
 
 
 @dataclass
@@ -229,4 +234,52 @@ def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainR
     else:
         append_log(folder, "etape barriere : impossible, aucun resume de benchmark")
 
+    # --- Analyse multivariee ------------------------------------------------
+    figure = _figure_acp(config, folder)
+    if figure is not None:
+        resultat.etapes_faites.append(ACP)
+
+    # --- Fiche --------------------------------------------------------------
+    candidat = resultat.candidate
+    if candidat is None:
+        artefact = reports_dir / "candidate.joblib"
+        candidat = load_candidate(artefact) if artefact.is_file() else None
+    table = (
+        table_depuis_subgroups(candidat.subgroups)
+        if candidat is not None
+        else table_depuis_subgroups(pd.DataFrame())
+    )
+    folder.fiche_path.write_text(
+        rendre_fiche(
+            config,
+            resultat,
+            resultat.ecart_baseline,
+            table,
+            lire_note(config_path),
+            figure_acp=figure.relative_to(folder.path) if figure is not None else None,
+        ),
+        encoding="utf-8",
+    )
+    append_log(folder, f"etape fiche : ecrite dans {folder.fiche_path}")
+    resultat.etapes_faites.append(FICHE)
+
     return resultat
+
+
+def _figure_acp(config: AppConfig, folder: RunFolder) -> Path | None:
+    """Écrit la carte des souches, ou None si les données ne s'ouvrent pas.
+
+    Jamais sautee : la figure vit dans le dossier d'execution, qui est neuf a
+    chaque fois. Sur les vraies donnees l'ACP porte sur 20 929 colonnes, donc
+    si une relance devient trop lente, c'est ici qu'il faudra un cache.
+    """
+    chemin = folder.figures_dir / "acp.png"
+    try:
+        frame = pd.read_parquet(config.paths.processed)
+        ecrire_figure_acp(acp_par_lignee(frame, config.groups_column), chemin)
+    except (OSError, ValueError, KeyError) as exc:
+        # Une figure manquante ne doit pas couter la fiche ni le benchmark.
+        append_log(folder, f"etape acp : impossible, {exc}")
+        return None
+    append_log(folder, "etape acp : figure ecrite")
+    return chemin

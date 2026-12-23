@@ -109,6 +109,21 @@ def _config(tmp_path, avec_raw=False):
     return load_config(chemin), chemin
 
 
+class _FauxCandidat:
+    """Ce que la chaîne lit d'un candidat : son seuil et ses sous-groupes."""
+
+    threshold = 0.5
+    subgroups = pd.DataFrame(
+        {
+            "group": ["ST131"],
+            "n": [160],
+            "n_positive": [67],
+            "recall": [0.95],
+            "specificity": [0.99],
+        }
+    )
+
+
 @dataclass
 class _FauxBenchmark:
     summary: pd.DataFrame
@@ -128,9 +143,12 @@ def _doublures(monkeypatch, pr_auc=0.95):
     monkeypatch.setattr(etapes, "load_splits", lambda cfg: object())
     monkeypatch.setattr(etapes, "run_benchmark", lambda cfg, splits: faux)
     monkeypatch.setattr(etapes, "select_winner", lambda result: "lasso")
-    monkeypatch.setattr(etapes, "train_candidate", lambda *a, **k: object())
+    monkeypatch.setattr(etapes, "train_candidate", lambda *a, **k: _FauxCandidat())
+    monkeypatch.setattr(etapes, "load_candidate", lambda chemin: _FauxCandidat())
     monkeypatch.setattr(etapes, "save_candidate", lambda cand, chemin: None)
     monkeypatch.setattr(etapes, "baseline_gap", lambda result: None)
+    # L'ACP lit le vrai parquet : hors sujet ici, et couteuse.
+    monkeypatch.setattr(etapes, "_figure_acp", lambda config, folder: None)
     appels: list[list[str]] = []
 
     def _faux_lancer(cmd, folder, etape):
@@ -232,3 +250,29 @@ def test_note_absente_rend_none(tmp_path):
     (tmp_path / "cefotaxime.yaml").write_text("dataset: x\n", encoding="utf-8")
 
     assert lire_note(tmp_path / "cefotaxime.yaml") is None
+
+
+# --- Tache 6 : l'enchainement produit la fiche -------------------------------
+
+
+def test_l_enchainement_ecrit_la_fiche(tmp_path, monkeypatch):
+    config, chemin = _config(tmp_path)
+    _doublures(monkeypatch)
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+
+    enchainer(config, chemin, folder)
+
+    html = folder.fiche_path.read_text(encoding="utf-8")
+    assert "ST131" in html
+    assert "#09090b" in html
+
+
+def test_la_fiche_est_ecrite_meme_quand_la_barriere_refuse(tmp_path, monkeypatch):
+    config, chemin = _config(tmp_path)
+    _doublures(monkeypatch, pr_auc=0.50)
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+
+    resultat = enchainer(config, chemin, folder)
+
+    assert resultat.verdict_barriere.passed is False
+    assert "refusé" in folder.fiche_path.read_text(encoding="utf-8")
