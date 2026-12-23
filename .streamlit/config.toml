@@ -1,11 +1,13 @@
-# Same palette as the Quarto slides (slides/custom.scss): teal accent on slate
-# text, so the demo and the presentation look like one project.
+# Même identité visuelle que la page vitrine (site/index.html) : fond quasi
+# noir, bordures nettes, accent vert. Les diapositives Quarto restent en clair
+# teal ; la démo s'accorde désormais à la vitrine, plus à la présentation.
 [theme]
-base = "light"
-primaryColor = "#0f766e"
-backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f8fafc"
-textColor = "#0f172a"
+base = "dark"
+primaryColor = "#4ade80"
+backgroundColor = "#09090b"
+secondaryBackgroundColor = "#111113"
+textColor = "#e7e7ea"
+font = "monospace"
 
 [browser]
 gatherUsageStats = false

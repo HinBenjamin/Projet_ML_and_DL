@@ -63,18 +63,31 @@ def _alias_version(config: AppConfig, alias: str) -> int | None:
 # slides change their accent colour.
 STYLE = """
 <style>
-  h1, h2, h3 { color: #0f172a; letter-spacing: -0.02em; }
-  h2 { border-bottom: 3px solid #0f766e; padding-bottom: 0.22em; }
-  h3 { color: #134e4a; }
+  @import url('https://fonts.googleapis.com/css2?family=Silkscreen&family=JetBrains+Mono:wght@400;700&display=swap');
+
+  html, body, [class*="css"] { font-family: "JetBrains Mono", ui-monospace, monospace; }
+  h1, h2, h3 { font-family: "Silkscreen", monospace; letter-spacing: 0; line-height: 1.5; }
+  h1 { color: #e7e7ea; font-size: 1.5rem; }
+  h2 { color: #e7e7ea; font-size: 1.05rem; border-bottom: 1px solid #26262b; padding-bottom: 0.4em; }
+  h3 { color: #4ade80; font-size: 0.8rem; }
   [data-testid="stMetric"] {
-    background: #f8fafc; border: 1px solid #e2e8f0;
-    border-radius: 8px; padding: 0.6rem 0.9rem;
+    background: #111113; border: 1px solid #26262b;
+    border-radius: 0; padding: 0.8rem 1rem;
   }
-  [data-testid="stMetricValue"] { color: #134e4a; font-weight: 650; }
-  [data-testid="stCaptionContainer"] { color: #64748b; }
-  .stTabs [aria-selected="true"] { color: #0f766e; }
-  .stAlert { border-radius: 0 8px 8px 0; border-left: 4px solid #0f766e; }
-  code { color: #134e4a; }
+  [data-testid="stMetricValue"] {
+    font-family: "Silkscreen", monospace; color: #4ade80; font-weight: 400;
+    font-size: 1.25rem;
+    /* Silkscreen est large : sans cela un libellé comme « SENSIBLE » est tronqué. */
+    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+  }
+  [data-testid="stMetricValue"] > div { white-space: normal; overflow: visible; text-overflow: clip; }
+  [data-testid="stMetricLabel"] { color: #a1a1aa; }
+  [data-testid="stCaptionContainer"] { color: #71717a; }
+  [data-testid="stDataFrame"] { border: 1px solid #26262b; }
+  .stTabs [aria-selected="true"] { color: #4ade80; }
+  .stAlert { border-radius: 0; border-left: 2px solid #fb923c; }
+  .stButton button, .stDownloadButton button { border-radius: 0; border: 1px solid #26262b; }
+  code { color: #4ade80; }
 </style>
 """
 
