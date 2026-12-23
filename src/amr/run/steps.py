@@ -31,9 +31,10 @@ from amr.data.hashing import sha256_file
 from amr.data.loader import load_splits
 from amr.explore.structure import acp_par_lignee, ecrire_figure_acp, table_depuis_subgroups
 from amr.registry.gate import GateResult, evaluate_gate
+from amr.registry.mlflow_utils import config_hash, split_sha256
 from amr.registry.promote import CV_METRIC_SOURCES
 from amr.run.fiche import rendre_fiche
-from amr.run.folder import RunFolder, append_log
+from amr.run.folder import RunFolder, append_log, ecrire_empreintes
 
 ABSENT = "absent"
 
@@ -163,6 +164,14 @@ class _ResumeSeul:
     summary: pd.DataFrame
 
 
+def _empreinte_splits(config: AppConfig) -> str:
+    """L'empreinte du découpage, ou « missing » s'il n'existe pas encore."""
+    try:
+        return split_sha256(config)
+    except (FileNotFoundError, NotADirectoryError):
+        return "missing"
+
+
 def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainResult:
     """Enchaîne les étapes, en sautant celles qui sont déjà à jour.
 
@@ -176,17 +185,20 @@ def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainR
     splits_dir = Path(config.paths.splits_dir)
     resume_csv = reports_dir / "benchmark_summary.csv"
 
-    def _etape(nom: str, entrees: list[Path], sortie: Path) -> bool:
+    def _empreinte(entrees: list[Path], sceau: str = "") -> str:
+        base = empreinte_entrees(entrees)
+        return base if not sceau else f"{base}:{sceau}"
+
+    def _etape(nom: str, entrees: list[Path], sortie: Path, sceau: str = "") -> bool:
         """Vrai s'il faut vraiment faire l'étape."""
-        empreinte = empreinte_entrees(entrees)
-        if doit_sauter(nom, empreinte, sortie, folder.stamps_dir):
+        if doit_sauter(nom, _empreinte(entrees, sceau), sortie, folder.stamps_dir):
             append_log(folder, f"etape {nom} : sautee, deja a jour")
             resultat.etapes_sautees.append(nom)
             return False
         return True
 
-    def _finir(nom: str, entrees: list[Path]) -> None:
-        marquer_faite(nom, empreinte_entrees(entrees), folder.stamps_dir)
+    def _finir(nom: str, entrees: list[Path], sceau: str = "") -> None:
+        marquer_faite(nom, _empreinte(entrees, sceau), folder.stamps_dir)
         append_log(folder, f"etape {nom} : terminee")
         resultat.etapes_faites.append(nom)
 
@@ -199,8 +211,21 @@ def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainR
         append_log(folder, "etape nettoyage : absente, la config n'a pas de section raw")
 
     if _etape(DECOUPAGE, [processed], splits_dir):
-        _lancer(commande_decoupage(config), folder, DECOUPAGE)
-        _finir(DECOUPAGE, [processed])
+        # Les splits sont suivis par git et peuvent venir d'autres parametres
+        # (--n-splits, --seed). Les remplacer en silence salit le depot et,
+        # si un modele promu a ete entraine dessus, empeche l'API de
+        # redemarrer (serving/bundle.py compare les empreintes).
+        if any(splits_dir.glob("*.parquet")):
+            append_log(
+                folder,
+                f"etape decoupage : adopte le decoupage deja present dans {splits_dir} "
+                "(pas de temoin, mais des fichiers). Pour le refaire, videz ce dossier.",
+            )
+            resultat.etapes_sautees.append(DECOUPAGE)
+            _finir(DECOUPAGE, [processed])
+        else:
+            _lancer(commande_decoupage(config), folder, DECOUPAGE)
+            _finir(DECOUPAGE, [processed])
 
     # Validation : pas de fichier de sortie, donc jamais sautee. Elle est
     # rapide, et c'est elle qui dit tot qu'un decoupage est inutilisable.
@@ -208,8 +233,17 @@ def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainR
     append_log(folder, "etape validation : splits charges")
     resultat.etapes_faites.append(VALIDATION)
 
+    # Le parquet seul ne suffit pas : changer la grille d'hyperparametres ou
+    # regenerer les splits laisserait servir le verdict de l'ancienne config.
+    gagnant: str | None
     entrees_benchmark = [processed]
-    if _etape(BENCHMARK, entrees_benchmark, reports_dir / "candidate.joblib"):
+    sceau_benchmark = f"{config_hash(config)}:{_empreinte_splits(config)}"
+    if _etape(
+        BENCHMARK,
+        entrees_benchmark,
+        reports_dir / "candidate.joblib",
+        sceau=sceau_benchmark,
+    ):
         issue = run_benchmark(config, splits)
         gagnant = select_winner(issue)
         resultat.candidate = train_candidate(
@@ -219,25 +253,44 @@ def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainR
         issue.folds.to_csv(reports_dir / "benchmark_folds.csv", index=False)
         save_candidate(resultat.candidate, reports_dir / "candidate.joblib")
         resume = issue.summary
-        _finir(BENCHMARK, entrees_benchmark)
+        _finir(BENCHMARK, entrees_benchmark, sceau=sceau_benchmark)
     else:
         resume = pd.read_csv(resume_csv) if resume_csv.is_file() else pd.DataFrame()
-        gagnant = select_winner(_ResumeSeul(resume)) if not resume.empty else None
+        try:
+            gagnant = select_winner(_ResumeSeul(resume)) if not resume.empty else None
+        except (KeyError, ValueError) as exc:
+            # Un resume d'une version anterieure, ou d'un autre outil.
+            append_log(folder, f"etape barriere : resume inexploitable, {exc}")
+            resume, gagnant = pd.DataFrame(), None
 
     if gagnant is not None and not resume.empty:
-        resultat.ecart_baseline = baseline_gap(_ResumeSeul(resume))
-        resultat.verdict_barriere = evaluate_gate(_cv_metrics(resume, gagnant), config.gate)
-        verdict = "franchie" if resultat.verdict_barriere.passed else "refusee"
-        append_log(folder, f"etape barriere : {verdict}")
-        append_log(folder, resultat.verdict_barriere.summary())
-        resultat.etapes_faites.append(BARRIERE)
+        try:
+            ecart = baseline_gap(_ResumeSeul(resume))
+            verdict_barriere = evaluate_gate(_cv_metrics(resume, gagnant), config.gate)
+        except (KeyError, ValueError) as exc:
+            append_log(folder, f"etape barriere : resume inexploitable, {exc}")
+        else:
+            resultat.ecart_baseline = ecart
+            resultat.verdict_barriere = verdict_barriere
+            verdict = "franchie" if verdict_barriere.passed else "refusee"
+            append_log(folder, f"etape barriere : {verdict}")
+            append_log(folder, verdict_barriere.summary())
+            resultat.etapes_faites.append(BARRIERE)
     else:
         append_log(folder, "etape barriere : impossible, aucun resume de benchmark")
 
     # --- Analyse multivariee ------------------------------------------------
-    figure = _figure_acp(config, folder)
+    # Sur les vraies donnees l'ACP densifie 5 935 x 20 929 : MemoryError est
+    # attendue. Apres une heure de benchmark, elle ne doit pas couter la fiche.
+    try:
+        figure = _figure_acp(config, folder)
+    except Exception as exc:  # noqa: BLE001
+        append_log(folder, f"etape acp : abandonnee, {type(exc).__name__}: {exc}")
+        figure = None
     if figure is not None:
         resultat.etapes_faites.append(ACP)
+    else:
+        resultat.etapes_sautees.append(f"{ACP} (voir le journal)")
 
     # --- Fiche --------------------------------------------------------------
     candidat = resultat.candidate
@@ -257,11 +310,16 @@ def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainR
             table,
             lire_note(config_path),
             figure_acp=figure.relative_to(folder.path) if figure is not None else None,
+            candidat=candidat is not None,
         ),
         encoding="utf-8",
     )
     append_log(folder, f"etape fiche : ecrite dans {folder.fiche_path}")
     resultat.etapes_faites.append(FICHE)
+
+    # Les empreintes d'avant decrivaient l'etat d'avant le decoupage : le
+    # fichier de tracabilite serait faux des que la chaine produit quelque chose.
+    ecrire_empreintes(folder.path, config, moment="apres")
 
     return resultat
 

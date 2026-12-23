@@ -56,14 +56,7 @@ def create_run_folder(
     (path / "config.yaml").write_text(
         Path(config_path).read_text(encoding="utf-8"), encoding="utf-8"
     )
-    empreintes = {
-        "dataset": dataset_sha256(config),
-        "splits": split_sha256(config),
-        "config": config_hash(config),
-    }
-    (path / "empreintes.json").write_text(
-        json.dumps(empreintes, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    ecrire_empreintes(path, config, moment="avant")
 
     return RunFolder(
         path=path,
@@ -71,6 +64,39 @@ def create_run_folder(
         fiche_path=path / "fiche.html",
         figures_dir=figures_dir,
         stamps_dir=stamps_dir,
+    )
+
+
+def empreintes_actuelles(config: AppConfig) -> dict[str, str]:
+    """Les trois empreintes, sans exiger que les fichiers existent.
+
+    Avant la première exécution, ni le parquet nettoyé ni les splits ne sont
+    là : les hacher doit dire « absent », pas faire tomber la commande avant
+    qu'elle ait écrit la moindre ligne de journal.
+    """
+    try:
+        splits = split_sha256(config)
+    except (FileNotFoundError, NotADirectoryError):
+        splits = "missing"
+    return {
+        "dataset": dataset_sha256(config),
+        "splits": splits,
+        "config": config_hash(config),
+    }
+
+
+def ecrire_empreintes(path: Path, config: AppConfig, moment: str) -> None:
+    """Écrit (ou complète) empreintes.json.
+
+    Écrites une fois pour toutes avant l'exécution, elles décriraient l'état
+    d'avant le découpage : le fichier dont tout l'objet est la traçabilité
+    serait faux dès que la chaîne produit quelque chose.
+    """
+    fichier = path / "empreintes.json"
+    contenu = json.loads(fichier.read_text(encoding="utf-8")) if fichier.is_file() else {}
+    contenu[moment] = empreintes_actuelles(config)
+    fichier.write_text(
+        json.dumps(contenu, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
 
 

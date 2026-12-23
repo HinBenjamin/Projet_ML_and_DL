@@ -6,7 +6,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from amr.explore.structure import acp_par_lignee, ecrire_figure_acp, table_lignees
+from amr.explore.structure import (
+    _colonnes_de_variables,
+    acp_par_lignee,
+    ecrire_figure_acp,
+    groupes_a_colorier,
+    table_lignees,
+    titre_figure,
+)
 
 LIGNEES = ("ST131", "ST405", "ST69")
 
@@ -87,3 +94,62 @@ def test_la_figure_est_ecrite(tmp_path, frame_factice):
     ecrire_figure_acp(acp_par_lignee(frame_factice, "mlst_group"), chemin)
 
     assert chemin.stat().st_size > 0
+
+
+# --- Corrections issues de la relecture -------------------------------------
+
+
+def test_la_colonne_cible_n_entre_pas_dans_l_acp(tmp_path):
+    # Une config avec target: resistant ferait entrer l'etiquette comme variable.
+    frame = pd.DataFrame(
+        {
+            "sra": [f"S{i}" for i in range(8)],
+            "mlst": ["A"] * 4 + ["B"] * 4,
+            "resistant": [0, 1] * 4,
+            "gene_1": [0, 1, 0, 1, 1, 1, 0, 0],
+            "gene_2": [1, 1, 0, 0, 1, 0, 1, 0],
+        }
+    )
+
+    colonnes = _colonnes_de_variables(frame, "mlst", target="resistant")
+
+    assert "resistant" not in colonnes
+    assert set(colonnes) == {"gene_1", "gene_2"}
+
+
+def test_la_figure_n_affirme_rien_que_les_mesures_ne_portent(tmp_path):
+    frame = pd.DataFrame(
+        {
+            "mlst": ["A"] * 4 + ["B"] * 4,
+            "gene_1": [0, 1, 0, 1, 1, 1, 0, 0],
+            "gene_2": [1, 1, 0, 0, 1, 0, 1, 0],
+        }
+    )
+    resultat = acp_par_lignee(frame, "mlst")
+    chemin = tmp_path / "acp.png"
+
+    ecrire_figure_acp(resultat, chemin)
+
+    # Le titre ne doit pas affirmer ce qu'aucune mesure ne soutient ici.
+    assert "les axes séparent les lignées" not in titre_figure(resultat)
+    assert "%" in titre_figure(resultat)
+
+
+def test_les_couleurs_nomment_les_plus_grosses_lignees_et_groupent_le_reste():
+    lignees = pd.Series(["A"] * 50 + ["B"] * 30 + [f"X{i}" for i in range(40)])
+
+    groupes = groupes_a_colorier(lignees, maximum=2)
+
+    assert [nom for nom, _ in groupes[:2]] == ["A", "B"]
+    assert groupes[-1][0] == "autres"
+    # Jamais deux lignees nommees de la meme couleur.
+    couleurs = [couleur for _, couleur in groupes[:-1]]
+    assert len(couleurs) == len(set(couleurs))
+
+
+def test_sans_reste_aucun_groupe_autres():
+    lignees = pd.Series(["A"] * 5 + ["B"] * 3)
+
+    groupes = groupes_a_colorier(lignees, maximum=2)
+
+    assert [nom for nom, _ in groupes] == ["A", "B"]

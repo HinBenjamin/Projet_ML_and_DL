@@ -110,11 +110,35 @@ def test_la_figure_est_liee_quand_elle_existe(table):
     )
 
     assert "figures/acp.png" in html
-    # Sa legende doit dire ce qu'elle montre vraiment.
-    assert "structure de population" in html
+    # Sa legende dit ce qu'on voit, sans conclure a la place du lecteur.
+    assert "ne le conclut pas à votre place" in html
 
 
 def test_sans_figure_aucune_image_cassee(table):
     html = rendre_fiche(CONFIG, _resultat(), None, table, None, figure_acp=None)
 
     assert "<img" not in html
+
+
+# --- Corrections issues de la relecture -------------------------------------
+
+
+def test_la_legende_de_l_acp_n_affirme_rien_de_non_mesure(table):
+    html = rendre_fiche(CONFIG, _resultat(), None, table, None, figure_acp=Path("f/acp.png"))
+
+    assert "les axes séparent les lignées" not in html
+    assert "colorée par lignée" not in html
+
+
+def test_une_table_vide_faute_de_candidat_le_dit_sans_rien_affirmer():
+    html = rendre_fiche(CONFIG, _resultat(), None, pd.DataFrame(), None, candidat=False)
+
+    assert "Aucune lignée n'a assez d'isolats" not in html
+    assert "Aucun modèle" in html
+
+
+def test_la_fiche_dit_que_promouvoir_demande_encore_amr_benchmark(table):
+    # run n'enregistre rien dans MLflow : amr promote exigerait un run tague.
+    html = rendre_fiche(CONFIG, _resultat(), None, table, None)
+
+    assert "amr benchmark" in html

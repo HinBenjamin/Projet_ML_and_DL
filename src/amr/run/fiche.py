@@ -126,8 +126,15 @@ def _section_baseline(ecart: dict[str, Any] | None) -> str:
     )
 
 
-def _section_lignees(table: pd.DataFrame, figure_acp: Path | None) -> str:
-    if table.empty:
+def _section_lignees(
+    table: pd.DataFrame, figure_acp: Path | None, candidat: bool = True
+) -> str:
+    if not candidat:
+        corps = (
+            "<p class='note'>Aucun modèle : sans candidat entraîné, il n'y a rien "
+            "à mesurer par lignée.</p>"
+        )
+    elif table.empty:
         corps = "<p class='note'>Aucune lignée n'a assez d'isolats de chaque classe.</p>"
     else:
         entetes = "".join(
@@ -150,12 +157,12 @@ def _section_lignees(table: pd.DataFrame, figure_acp: Path | None) -> str:
     image = ""
     if figure_acp is not None:
         image = (
-            f"<img src='{_echappe(figure_acp)}' alt='Projection des souches sur leurs deux "
-            "premiers axes principaux, colorée par lignée'>"
-            "<p class='legende'>Cette carte montre la structure de population, "
-            "pas la résistance : sur des variables de présence/absence, les premiers "
-            "axes séparent les lignées. C'est pour cela que le découpage garde chaque "
-            "lignée entière d'un seul côté.</p>"
+            f"<img src='{_echappe(figure_acp)}' alt='Projection des souches sur leurs "
+            "deux premiers axes principaux'>"
+            "<p class='legende'>Les deux plus grosses lignées sont nommées, le reste "
+            "est groupé. Ce que ces axes séparent se lit sur la carte ; cette fiche "
+            "ne le conclut pas à votre place. Le découpage garde de toute façon "
+            "chaque lignée entière d'un seul côté.</p>"
         )
     return f"<section><h2>Par lignée</h2>{image}{corps}</section>"
 
@@ -180,7 +187,11 @@ def _section_etapes(resultat: ChainResult) -> str:
         "<section><h2>Étapes</h2>"
         f"<p class='note'>Faites :</p><ul>{_liste(resultat.etapes_faites, 'aucune')}</ul>"
         f"<p class='note'>Sautées, déjà à jour :</p>"
-        f"<ul>{_liste(resultat.etapes_sautees, 'aucune')}</ul></section>"
+        f"<ul>{_liste(resultat.etapes_sautees, 'aucune')}</ul>"
+        "<p class='legende'>Cette exécution n'écrit rien dans le registre MLflow. "
+        "Pour promouvoir le modèle, <code>amr promote</code> réclame une exécution "
+        "enregistrée : il faut passer par <code>amr benchmark</code>, qui refait le "
+        "calcul en l'enregistrant.</p></section>"
     )
 
 
@@ -192,6 +203,7 @@ def rendre_fiche(
     note_antibiotique: str | None,
     figure_acp: Path | None = None,
     now: datetime | None = None,
+    candidat: bool = True,
 ) -> str:
     """Rend la fiche de suivi d'une exécution, en HTML autonome."""
     quand = (now or datetime.now()).strftime("%d/%m/%Y à %H:%M")
@@ -205,7 +217,7 @@ def rendre_fiche(
         f"<p class='sous-titre'>Exécution du {quand}</p>\n"
         + _section_barriere(resultat)
         + _section_baseline(ecart)
-        + _section_lignees(table, figure_acp)
+        + _section_lignees(table, figure_acp, candidat=candidat)
         + _section_note(note_antibiotique)
         + _section_etapes(resultat)
         + "\n</main>\n</body>\n</html>\n"

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from amr.run.steps import doit_sauter, empreinte_entrees, marquer_faite
@@ -80,6 +81,8 @@ import yaml  # noqa: E402
 from amr.config import load_config  # noqa: E402
 from amr.run.folder import create_run_folder  # noqa: E402
 from amr.run.steps import (  # noqa: E402
+    BENCHMARK,
+    DECOUPAGE,
     commande_decoupage,
     commande_nettoyage,
     enchainer,
@@ -276,3 +279,97 @@ def test_la_fiche_est_ecrite_meme_quand_la_barriere_refuse(tmp_path, monkeypatch
 
     assert resultat.verdict_barriere.passed is False
     assert "refusé" in folder.fiche_path.read_text(encoding="utf-8")
+
+
+# --- Corrections issues de la relecture -------------------------------------
+
+
+def test_changer_la_config_refait_le_benchmark(tmp_path, monkeypatch):
+    # L'empreinte du benchmark ne couvrait que le parquet : changer la grille
+    # d'hyperparametres laissait servir le verdict de l'ancienne config.
+    config, chemin = _config(tmp_path)
+    _doublures(monkeypatch)
+    artefact = Path(config.paths.reports_dir) / "candidate.joblib"
+    artefact.parent.mkdir(parents=True, exist_ok=True)
+    artefact.write_bytes(b"un artefact")
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+    enchainer(config, chemin, folder)
+
+    config_modifiee = config.model_copy(
+        update={"benchmark": config.benchmark.model_copy(update={"seeds": [7]})}
+    )
+    folder2 = create_run_folder(config_modifiee, chemin, root=tmp_path / "runs")
+    resultat = enchainer(config_modifiee, chemin, folder2)
+
+    assert BENCHMARK in resultat.etapes_faites
+    assert BENCHMARK not in resultat.etapes_sautees
+
+
+def test_un_decoupage_deja_present_est_adopte_et_non_ecrase(tmp_path, monkeypatch):
+    # Les splits sont suivis par git et peuvent venir d'autres parametres :
+    # les remplacer en silence peut empecher l'API de redemarrer.
+    config, chemin = _config(tmp_path)
+    _doublures(monkeypatch)
+    lances: list[str] = []
+    monkeypatch.setattr(
+        "amr.run.steps._lancer", lambda cmd, folder, etape: lances.append(etape)
+    )
+    splits = Path(config.paths.splits_dir)
+    splits.mkdir(parents=True, exist_ok=True)
+    (splits / "X_train.parquet").write_bytes(b"un decoupage existant")
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+
+    resultat = enchainer(config, chemin, folder)
+
+    assert DECOUPAGE not in lances
+    assert (splits / "X_train.parquet").read_bytes() == b"un decoupage existant"
+    assert "adopte" in folder.log_path.read_text(encoding="utf-8")
+    assert DECOUPAGE in resultat.etapes_sautees
+
+
+def test_une_acp_qui_manque_de_memoire_ne_coute_pas_la_fiche(tmp_path, monkeypatch):
+    config, chemin = _config(tmp_path)
+    _doublures(monkeypatch)
+    import amr.run.steps as etapes
+
+    def _explose(config, folder):
+        raise MemoryError("5935 x 20929 en dense")
+
+    monkeypatch.setattr(etapes, "_figure_acp", _explose)
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+
+    enchainer(config, chemin, folder)
+
+    assert folder.fiche_path.is_file()
+    assert "acp" in folder.log_path.read_text(encoding="utf-8")
+
+
+def test_un_resume_inexploitable_laisse_la_barriere_vide_sans_planter(tmp_path, monkeypatch):
+    config, chemin = _config(tmp_path)
+    _doublures(monkeypatch)
+    reports = Path(config.paths.reports_dir)
+    reports.mkdir(parents=True, exist_ok=True)
+    (reports / "candidate.joblib").write_bytes(b"un artefact")
+    # Un resume d'une version anterieure : pas de colonne family.
+    (reports / "benchmark_summary.csv").write_text("autre\n1\n", encoding="utf-8")
+    import amr.run.steps as etapes
+
+    monkeypatch.setattr(etapes, "doit_sauter", lambda *a, **k: True)
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+
+    resultat = enchainer(config, chemin, folder)
+
+    assert resultat.verdict_barriere is None
+    assert folder.fiche_path.is_file()
+    assert "inexploitable" in folder.log_path.read_text(encoding="utf-8")
+
+
+def test_les_empreintes_decrivent_aussi_l_etat_d_apres(tmp_path, monkeypatch):
+    config, chemin = _config(tmp_path)
+    _doublures(monkeypatch)
+    folder = create_run_folder(config, chemin, root=tmp_path / "runs")
+
+    enchainer(config, chemin, folder)
+
+    empreintes = json.loads((folder.path / "empreintes.json").read_text(encoding="utf-8"))
+    assert set(empreintes) == {"avant", "apres"}

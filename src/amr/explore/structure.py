@@ -1,11 +1,10 @@
 """Comment les souches s'organisent, et ce que cette organisation coûte.
 
-Deux vues qui vont ensemble. L'ACP est la carte : sur des milliers de
-variables de présence/absence, ses premiers axes dessinent la structure de
-population — la parenté entre souches — et non la résistance. C'est attendu,
-et c'est précisément le problème que le découpage par lignée existe pour
-contenir : un modèle peut reconnaître un clone au lieu d'apprendre la
-résistance.
+Deux vues qui vont ensemble. L'ACP est la carte : elle projette les
+souches sur leurs premiers axes principaux et les colore par lignée. Ce que
+ces axes séparent se lit sur la carte ; le code ne l'affirme pas, faute de
+l'avoir mesuré. C'est le découpage par lignée qui contient le risque qu'un
+modèle reconnaisse un clone au lieu d'apprendre la résistance.
 
 La table est le diagnostic : pour chaque lignée, combien de souches, quelle
 proportion résistante, et ce que le modèle y réussit. La carte montre la
@@ -24,15 +23,19 @@ from sklearn.decomposition import PCA
 
 from amr.evaluation.subgroups import subgroup_metrics
 
-# Colonnes qui décrivent l'isolat, pas son génome.
-METADONNEES = ("sra", "Genome.Name", "y")
+# Colonnes qui décrivent l'isolat, pas son génome. La cible s'y ajoute :
+# une config avec « target: resistant » ferait sinon entrer l'étiquette
+# dans l'ACP comme une variable génomique.
+METADONNEES = ("sra", "Genome.Name")
 
 FOND = "#09090b"
 PANNEAU = "#111113"
 BORDURE = "#26262b"
 TEXTE = "#e7e7ea"
 TEXTE_DOUX = "#a1a1aa"
+# Deux teintes validees sur le fond sombre, plus un gris pour le reste.
 MARQUES = ("#16a34a", "#8b5cf6")
+GRIS = "#52525b"
 
 
 @dataclass(frozen=True)
@@ -42,8 +45,10 @@ class PCAResult:
     lignees: pd.Series
 
 
-def _colonnes_de_variables(frame: pd.DataFrame, groups_column: str) -> list[str]:
-    exclues = set(METADONNEES) | {groups_column}
+def _colonnes_de_variables(
+    frame: pd.DataFrame, groups_column: str, target: str = "y"
+) -> list[str]:
+    exclues = set(METADONNEES) | {groups_column, target}
     return [
         colonne
         for colonne in frame.columns
@@ -56,9 +61,10 @@ def acp_par_lignee(
     groups_column: str,
     n_components: int = 2,
     seed: int = 42,
+    target: str = "y",
 ) -> PCAResult:
     """Projette les souches sur leurs premiers axes principaux."""
-    colonnes = _colonnes_de_variables(frame, groups_column)
+    colonnes = _colonnes_de_variables(frame, groups_column, target=target)
     if not colonnes:
         raise ValueError("Aucune colonne numérique de variables à projeter")
     acp = PCA(n_components=n_components, random_state=seed)
@@ -115,8 +121,35 @@ def table_depuis_subgroups(brut: pd.DataFrame) -> pd.DataFrame:
     ).reset_index(drop=True)
 
 
+def groupes_a_colorier(
+    lignees: pd.Series, maximum: int = len(MARQUES)
+) -> list[tuple[str, str]]:
+    """Les plus grosses lignées, nommées ; tout le reste groupé en gris.
+
+    Faire tourner deux teintes sur 520 lignées n'encode rien : deux souches
+    de la même couleur n'ont alors rien en commun. Mieux vaut nommer celles
+    qu'on peut distinguer et dire que le reste est le reste.
+    """
+    effectifs = lignees.value_counts()
+    nommees = list(effectifs.index[:maximum])
+    groupes = [(str(nom), MARQUES[i]) for i, nom in enumerate(nommees)]
+    if len(effectifs) > len(nommees):
+        groupes.append(("autres", GRIS))
+    return groupes
+
+
+def titre_figure(resultat: PCAResult) -> str:
+    """Ce que la figure montre, en chiffres, sans rien conclure."""
+    part = resultat.variance_expliquee
+    n_lignees = resultat.lignees.nunique()
+    return (
+        f"{len(resultat.coordonnees)} souches, {n_lignees} lignées — "
+        f"axes 1 et 2, {part[0] + part[1]:.1%} de la variance"
+    )
+
+
 def ecrire_figure_acp(resultat: PCAResult, chemin: Path) -> None:
-    """Écrit la carte des souches, colorée par lignée, sur le fond sombre."""
+    """Écrit la carte des souches sur le fond sombre de la vitrine."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -124,33 +157,34 @@ def ecrire_figure_acp(resultat: PCAResult, chemin: Path) -> None:
 
     figure, axes = plt.subplots(figsize=(7, 5), facecolor=FOND)
     axes.set_facecolor(PANNEAU)
-    lignees = list(dict.fromkeys(resultat.lignees))
-    for index, lignee in enumerate(lignees):
-        masque = (resultat.lignees == lignee).to_numpy()
+    groupes = groupes_a_colorier(resultat.lignees)
+    nommees = {nom for nom, _ in groupes if nom != "autres"}
+    for nom, couleur in groupes:
+        masque = (
+            resultat.lignees.isin(nommees) == False  # noqa: E712
+            if nom == "autres"
+            else (resultat.lignees.astype(str) == nom)
+        ).to_numpy()
         axes.scatter(
             resultat.coordonnees.iloc[masque, 0],
             resultat.coordonnees.iloc[masque, 1],
             s=12,
-            color=MARQUES[index % len(MARQUES)],
-            alpha=0.75,
+            color=couleur,
+            alpha=0.45 if nom == "autres" else 0.85,
             linewidths=0,
-            label=str(lignee) if index < 8 else None,
+            label=nom,
+            zorder=1 if nom == "autres" else 2,
         )
     part = resultat.variance_expliquee
     axes.set_xlabel(f"axe 1 — {part[0]:.1%} de la variance", color=TEXTE_DOUX)
     axes.set_ylabel(f"axe 2 — {part[1]:.1%} de la variance", color=TEXTE_DOUX)
-    axes.set_title(
-        "Structure de population, pas résistance : les axes séparent les lignées",
-        color=TEXTE,
-        fontsize=10,
-    )
+    axes.set_title(titre_figure(resultat), color=TEXTE, fontsize=10)
     for bord in axes.spines.values():
         bord.set_color(BORDURE)
     axes.tick_params(colors=TEXTE_DOUX)
-    if len(lignees) <= 8:
-        legende = axes.legend(facecolor=PANNEAU, edgecolor=BORDURE, fontsize=8)
-        for texte in legende.get_texts():
-            texte.set_color(TEXTE_DOUX)
+    legende = axes.legend(facecolor=PANNEAU, edgecolor=BORDURE, fontsize=8)
+    for texte in legende.get_texts():
+        texte.set_color(TEXTE_DOUX)
     figure.tight_layout()
     Path(chemin).parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(chemin, dpi=140, facecolor=FOND)
