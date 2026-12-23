@@ -43,6 +43,8 @@ slides/*_files/
 mlruns/
 mlflow.db
 reports/
+# Dossiers d'execution : sorties datees, jamais versionnees.
+runs/
 logs/
 
 # Fichiers système / OS
