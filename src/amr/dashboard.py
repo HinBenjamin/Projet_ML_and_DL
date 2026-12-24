@@ -332,10 +332,10 @@ def _monitoring(config: AppConfig) -> None:
 
 
 def main() -> None:
-    st.set_page_config(page_title="Résistance ciprofloxacine", layout="wide")
+    st.set_page_config(page_title="Crible — ciprofloxacine", layout="wide")
     config = load_config(CONFIG_PATH)
     st.markdown(STYLE, unsafe_allow_html=True)
-    st.title("Résistance à la ciprofloxacine — *E. coli*")
+    st.title("Crible — ciprofloxacine / *E. coli*")
 
     # Show what is served, not the last thing trained: a finished benchmark
     # overwrites candidate.joblib while production still points at an older

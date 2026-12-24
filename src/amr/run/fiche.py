@@ -81,6 +81,7 @@ STYLE = """
   h1 { font-size: 20px; line-height: 1.5; margin: 0 0 4px; }
   h2 { font-size: 10px; color: #52525b; margin: 0 0 12px; }
   .sous-titre { color: #71717a; margin: 0 0 8px; }
+  h1 .cible { font-family: var(--mono, monospace); font-size: 13px; color: #71717a; }
   section { border: 0; padding: 0; margin: 0; }
   table { border-collapse: collapse; width: 100%; }
   th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid #26262b; }
@@ -332,9 +333,9 @@ def rendre_fiche(
     return (
         "<!DOCTYPE html>\n<html lang='fr'>\n<head>\n<meta charset='utf-8'>\n"
         "<meta name='viewport' content='width=device-width, initial-scale=1'>\n"
-        f"<title>Fiche de suivi — {_echappe(config.dataset)}</title>\n"
+        f"<title>Crible — fiche de suivi, {_echappe(config.dataset)}</title>\n"
         f"<style>{_font_face()}{STYLE}</style>\n</head>\n<body>\n<main>\n"
-        f"<h1>{_echappe(config.dataset)}</h1>\n"
+        f"<h1>crible <span class='cible'>· {_echappe(config.dataset)}</span></h1>\n"
         f"<p class='sous-titre'>Exécution du {quand}</p>\n"
         + "<div class='grille'>"
         + _section_contexte(contexte)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prédiction de la résistance aux antibiotiques — E. coli</title>
+<title>Crible — prédiction de la résistance aux antibiotiques</title>
 <meta name="description" content="Estimer la résistance d'une souche d'E. coli à la ciprofloxacine à partir de son génome. Résultats mesurés, méthode d'évaluation et limites de l'outil.">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="fonts.css">
@@ -251,13 +251,15 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
   @keyframes battement{0%,33.33%{opacity:1}33.34%,100%{opacity:0}}
   @keyframes pulse{0%,60%{fill:#8b5cf6}61%,100%{fill:#5b3fa8}}
 }
+.mark .cible{color:var(--text-faint);font-family:var(--mono);font-size:12px;letter-spacing:0}
+@media (max-width:640px){.mark .cible{display:none}}
 </style>
 </head>
 <body>
 
 <header class="top">
   <div class="wrap">
-    <a class="mark" href="#"><b>&gt;</b> ciprofloxacine / e.&nbsp;coli</a>
+    <a class="mark" href="#"><b>&gt;</b> crible <span class="cible">· ciprofloxacine / e.&nbsp;coli</span></a>
     <nav class="nav" aria-label="Sections">
       <a href="#usage">usage</a>
       <a href="#resultats">résultats</a>
