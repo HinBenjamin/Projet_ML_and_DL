@@ -138,13 +138,19 @@ def groupes_a_colorier(
     return groupes
 
 
+def _pourcent(part: float) -> str:
+    """12,4 % — virgule décimale et espace insécable, comme le reste de la fiche."""
+    return f"{part * 100:.1f}".replace(".", ",") + "\u202f%"
+
+
 def titre_figure(resultat: PCAResult) -> str:
     """Ce que la figure montre, en chiffres, sans rien conclure."""
     part = resultat.variance_expliquee
     n_lignees = resultat.lignees.nunique()
+    souches = f"{len(resultat.coordonnees):,}".replace(",", "\u202f")
     return (
-        f"{len(resultat.coordonnees)} souches, {n_lignees} lignées — "
-        f"axes 1 et 2, {part[0] + part[1]:.1%} de la variance"
+        f"{souches} souches, {n_lignees} lignées — "
+        f"axes 1 et 2, {_pourcent(part[0] + part[1])} de la variance"
     )
 
 
@@ -154,6 +160,9 @@ def ecrire_figure_acp(resultat: PCAResult, chemin: Path) -> None:
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
+    plt.rcParams["font.family"] = "monospace"
+    plt.rcParams["font.monospace"] = ["DejaVu Sans Mono"]
 
     figure, axes = plt.subplots(figsize=(7, 5), facecolor=FOND)
     axes.set_facecolor(PANNEAU)
@@ -176,8 +185,8 @@ def ecrire_figure_acp(resultat: PCAResult, chemin: Path) -> None:
             zorder=1 if nom == "autres" else 2,
         )
     part = resultat.variance_expliquee
-    axes.set_xlabel(f"axe 1 — {part[0]:.1%} de la variance", color=TEXTE_DOUX)
-    axes.set_ylabel(f"axe 2 — {part[1]:.1%} de la variance", color=TEXTE_DOUX)
+    axes.set_xlabel(f"axe 1 — {_pourcent(part[0])} de la variance", color=TEXTE_DOUX)
+    axes.set_ylabel(f"axe 2 — {_pourcent(part[1])} de la variance", color=TEXTE_DOUX)
     axes.set_title(titre_figure(resultat), color=TEXTE, fontsize=10)
     for bord in axes.spines.values():
         bord.set_color(BORDURE)

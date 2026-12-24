@@ -29,6 +29,7 @@ from amr.benchmark import (
 from amr.config import AppConfig
 from amr.data.hashing import sha256_file
 from amr.data.loader import load_splits
+from amr.explore.contexte import Contexte, association_mutations, decrire_jeu
 from amr.explore.structure import acp_par_lignee, ecrire_figure_acp, table_depuis_subgroups
 from amr.registry.gate import GateResult, evaluate_gate
 from amr.registry.mlflow_utils import config_hash, split_sha256
@@ -283,10 +284,10 @@ def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainR
     # Sur les vraies donnees l'ACP densifie 5 935 x 20 929 : MemoryError est
     # attendue. Apres une heure de benchmark, elle ne doit pas couter la fiche.
     try:
-        figure = _figure_acp(config, folder)
+        figure, contexte, mutations = _analyse(config, folder)
     except Exception as exc:  # noqa: BLE001
         append_log(folder, f"etape acp : abandonnee, {type(exc).__name__}: {exc}")
-        figure = None
+        figure, contexte, mutations = None, None, None
     if figure is not None:
         resultat.etapes_faites.append(ACP)
     else:
@@ -311,6 +312,8 @@ def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainR
             lire_note(config_path),
             figure_acp=figure.relative_to(folder.path) if figure is not None else None,
             candidat=candidat is not None,
+            contexte=contexte,
+            mutations=mutations,
         ),
         encoding="utf-8",
     )
@@ -324,20 +327,33 @@ def enchainer(config: AppConfig, config_path: Path, folder: RunFolder) -> ChainR
     return resultat
 
 
-def _figure_acp(config: AppConfig, folder: RunFolder) -> Path | None:
-    """Écrit la carte des souches, ou None si les données ne s'ouvrent pas.
+def _analyse(
+    config: AppConfig, folder: RunFolder
+) -> tuple[Path | None, Contexte | None, pd.DataFrame | None]:
+    """Lit le parquet une seule fois : carte, contexte et mutations en sortent.
 
     Jamais sautee : la figure vit dans le dossier d'execution, qui est neuf a
-    chaque fois. Sur les vraies donnees l'ACP porte sur 20 929 colonnes, donc
-    si une relance devient trop lente, c'est ici qu'il faudra un cache.
+    chaque fois. Le parquet fait 31 Mo, alors tout ce qui s'en deduit se
+    calcule dans la foulee plutot qu'en le relisant.
     """
     chemin = folder.figures_dir / "acp.png"
     try:
         frame = pd.read_parquet(config.paths.processed)
-        ecrire_figure_acp(acp_par_lignee(frame, config.groups_column), chemin)
-    except (OSError, ValueError, KeyError) as exc:
-        # Une figure manquante ne doit pas couter la fiche ni le benchmark.
-        append_log(folder, f"etape acp : impossible, {exc}")
-        return None
+    except (OSError, ValueError) as exc:
+        append_log(folder, f"etape acp : donnees illisibles, {exc}")
+        return None, None, None
+    contexte = decrire_jeu(frame, config.target, config.groups_column)
+    mutations = association_mutations(frame, config.target)
+    append_log(
+        folder,
+        f"etape contexte : {contexte.n_souches} souches, "
+        f"{contexte.n_resistantes} resistantes, {contexte.n_lignees} lignees",
+    )
+    try:
+        resultat = acp_par_lignee(frame, config.groups_column, target=config.target)
+        ecrire_figure_acp(resultat, chemin)
+    except (ValueError, KeyError) as exc:
+        append_log(folder, f"etape acp : figure impossible, {exc}")
+        return None, contexte, mutations
     append_log(folder, "etape acp : figure ecrite")
-    return chemin
+    return chemin, contexte, mutations

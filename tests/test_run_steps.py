@@ -151,7 +151,7 @@ def _doublures(monkeypatch, pr_auc=0.95):
     monkeypatch.setattr(etapes, "save_candidate", lambda cand, chemin: None)
     monkeypatch.setattr(etapes, "baseline_gap", lambda result: None)
     # L'ACP lit le vrai parquet : hors sujet ici, et couteuse.
-    monkeypatch.setattr(etapes, "_figure_acp", lambda config, folder: None)
+    monkeypatch.setattr(etapes, "_analyse", lambda config, folder: (None, None, None))
     appels: list[list[str]] = []
 
     def _faux_lancer(cmd, folder, etape):
@@ -335,7 +335,7 @@ def test_une_acp_qui_manque_de_memoire_ne_coute_pas_la_fiche(tmp_path, monkeypat
     def _explose(config, folder):
         raise MemoryError("5935 x 20929 en dense")
 
-    monkeypatch.setattr(etapes, "_figure_acp", _explose)
+    monkeypatch.setattr(etapes, "_analyse", _explose)
     folder = create_run_folder(config, chemin, root=tmp_path / "runs")
 
     enchainer(config, chemin, folder)

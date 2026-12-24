@@ -408,7 +408,7 @@ def _doublures_run(monkeypatch, pr_auc: float = 0.95):
     monkeypatch.setattr(etapes, "save_candidate", lambda cand, chemin: None)
     monkeypatch.setattr(etapes, "baseline_gap", lambda result: None)
     monkeypatch.setattr(etapes, "_lancer", lambda cmd, folder, etape: None)
-    monkeypatch.setattr(etapes, "_figure_acp", lambda config, folder: None)
+    monkeypatch.setattr(etapes, "_analyse", lambda config, folder: (None, None, None))
 
 
 def test_run_ecrit_un_dossier_et_se_termine_sans_erreur(tmp_path, monkeypatch):

@@ -153,3 +153,18 @@ def test_sans_reste_aucun_groupe_autres():
     groupes = groupes_a_colorier(lignees, maximum=2)
 
     assert [nom for nom, _ in groupes] == ["A", "B"]
+
+
+def test_le_titre_ecrit_les_nombres_a_la_francaise():
+    frame = pd.DataFrame(
+        {
+            "mlst": ["A"] * 4 + ["B"] * 4,
+            "gene_1": [0, 1, 0, 1, 1, 1, 0, 0],
+            "gene_2": [1, 1, 0, 0, 1, 0, 1, 0],
+        }
+    )
+
+    titre = titre_figure(acp_par_lignee(frame, "mlst"))
+
+    assert "." not in titre.replace("etc.", "")
+    assert "," in titre

@@ -1,0 +1,6 @@
+Silkscreen et JetBrains Mono, SIL Open Font License 1.1.
+
+Ces deux fichiers sont une copie de site/fonts/. La page vitrine les sert
+par URL ; la fiche de suivi les incorpore en base64 pour rester un seul
+fichier, lisible hors ligne et archivable tel quel. Si vous mettez l'un
+a jour, mettez l'autre a jour aussi.

@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from amr.config import load_config
+from amr.explore.contexte import Contexte
 from amr.registry.gate import GateCheck, GateResult
 from amr.run.fiche import rendre_fiche
 from amr.run.steps import ChainResult
@@ -142,3 +143,75 @@ def test_la_fiche_dit_que_promouvoir_demande_encore_amr_benchmark(table):
     html = rendre_fiche(CONFIG, _resultat(), None, table, None)
 
     assert "amr benchmark" in html
+
+
+# --- La planche : contexte et mutations -------------------------------------
+
+CONTEXTE = Contexte(
+    espece="Escherichia coli",
+    n_espece=5935,
+    n_souches=5935,
+    n_resistantes=1285,
+    n_sensibles=4650,
+    prevalence=0.2165,
+    n_lignees=423,
+    plus_grosses_lignees=[("ST131", 739), ("ST73", 724), ("ST95", 518)],
+    n_variables=20929,
+    n_snp=198,
+    n_pangenome=20731,
+    genes_cibles=["acrR", "gyrA", "gyrB", "marR", "parC", "parE", "soxR"],
+)
+
+MUTATIONS = pd.DataFrame(
+    {
+        "mutation": ["parC Ser80Ile", "gyrA Asp87Asn"],
+        "porteurs": [1223, 1210],
+        "res_porteurs": [0.980, 0.978],
+        "res_autres": [0.018, 0.022],
+        "ecart": [0.962, 0.956],
+    }
+)
+
+
+def test_le_contexte_apparait_sur_la_fiche(table):
+    html = rendre_fiche(CONFIG, _resultat(), None, table, None, contexte=CONTEXTE)
+
+    assert "Escherichia coli" in html
+    # Espace insecable fine : la typographie francaise des milliers.
+    assert "5\u202f935" in html
+    assert "1\u202f285" in html
+    assert "423" in html
+    assert "ST131" in html
+    assert "gyrA" in html
+
+
+def test_le_contexte_dit_d_ou_il_vient(table):
+    html = rendre_fiche(CONFIG, _resultat(), None, table, None, contexte=CONTEXTE)
+
+    assert "compté dans vos données" in html
+
+
+def test_la_table_des_mutations_compare_porteurs_et_autres(table):
+    html = rendre_fiche(CONFIG, _resultat(), None, table, None, mutations=MUTATIONS)
+
+    assert "parC Ser80Ile" in html
+    assert "98,0" in html
+    # La co-occurrence ne doit jamais etre presentee comme une cause.
+    assert "pas une causalité" in html
+    assert "cause la résistance" not in html
+
+
+def test_sans_contexte_ni_mutations_la_fiche_se_rend_quand_meme(table):
+    html = rendre_fiche(CONFIG, _resultat(), None, table, None)
+
+    assert "<html" in html
+    assert "Escherichia" not in html
+
+
+def test_la_fiche_embarque_ses_polices(table):
+    # Un seul fichier, lisible hors ligne : sans cela Silkscreen est reclame
+    # et jamais charge, et la fiche retombe sur la monospace du systeme.
+    html = rendre_fiche(CONFIG, _resultat(), None, table, None)
+
+    assert "@font-face" in html
+    assert "data:font/woff2;base64," in html

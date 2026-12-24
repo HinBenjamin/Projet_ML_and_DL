@@ -20,6 +20,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/amr"]
+# Les polices que la fiche de suivi incorpore dans son HTML.
+artifacts = ["src/amr/run/fonts/*.woff2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
