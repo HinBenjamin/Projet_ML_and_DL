@@ -9,7 +9,9 @@ Le projet se déroule en deux temps :
 1. **Ciprofloxacine** : le cas d'étude principal, traité en détail.
 2. **48 antibiotiques** : extension à d'autres molécules. On sélectionne les antibiotiques pour lesquels on a assez de données (9 au critère strict). On en explore un en détail (la céfuroxime), puis on applique un pipeline automatique à 8 antibiotiques.
 
-> **Source des résultats.** Les chiffres de ce README viennent des sorties des notebooks `notebooks/ciprofloxacine_exploration.ipynb` et `notebooks/all_antibiotic.ipynb`.
+Le code exploratoire des notebooks a ensuite été repris dans un package Python installable, `src/amr/` : benchmark en validation croisée groupée multi-seeds, calibration, intervalles de confiance bootstrap, SHAP, suivi MLflow avec promotion sous conditions, API FastAPI, tableau de bord Streamlit et image Docker. La page du projet présente les mesures de ce package : <https://hinbenjamin.github.io/Projet_ML_and_DL/>.
+
+> **Source des résultats.** Tous les chiffres des sections 1 à 5 viennent des sorties des notebooks `notebooks/ciprofloxacine_exploration.ipynb` et `notebooks/all_antibiotic.ipynb`. Le package a son propre protocole (validation croisée imbriquée, trois seeds, probabilités calibrées) et ses propres chiffres : ils ne se comparent pas ligne à ligne avec ceux des notebooks.
 
 ---
 
@@ -156,7 +158,7 @@ Il y a ~17 % de résistants dans le test. Un modèle qui répond toujours « sen
 | MLP complet                                             | réseau de neurones (PyTorch) sur les 20 929 variables                                                                                                           |
 | MLP top-50                                              | même type de réseau, sur les 50 variables les plus importantes selon SHAP (calculé avec XGBoost)                                                              |
 
-Les hyperparamètres sont ceux par défaut, sauf `C` pour le Lasso. Les MLP sont des modèles de base volontairement simples (une architecture, un seul seed).
+Dans les notebooks, les hyperparamètres sont ceux par défaut, sauf `C` pour le Lasso, et les MLP sont des modèles de base volontairement simples (une architecture, un seul seed). Le package `amr` cherche depuis les hyperparamètres sur un split interne à chaque fold, et n'embarque plus de MLP : ce dernier coûtait le plus cher à entraîner pour le score le plus bas (0,78 de PR-AUC contre 0,968 pour les familles linéaires et à arbres), donc PyTorch a été retiré des dépendances du package. Les résultats MLP du § 5 restent ceux des notebooks.
 
 ### 4.4 Seuil de décision
 
@@ -270,27 +272,37 @@ Dans les 8 cas, XGBoost est le modèle retenu.
 **Limites**
 
 - **Test de petite taille** : 154 résistants pour la ciprofloxacine, 72 pour la céfuroxime. Les intervalles de confiance sont larges, et des écarts de quelques points ne sont pas fiables.
-- **Ciprofloxacine : le Lasso n'est évalué qu'en validation**, sur le jeu qui a aussi servi à choisir `C`. Pour la céfuroxime, il est bien évalué sur le test.
-- **Le seuil est choisi sur la validation** puis appliqué au test : sans validation croisée imbriquée, l'estimation reste un peu optimiste.
-- **Calibration** : elle est examinée, mais pas corrigée (pas de Platt ni d'isotonic).
+- **Dans les notebooks, le Lasso n'est évalué qu'en validation** sur la ciprofloxacine, sur le jeu qui a aussi servi à choisir `C`. Pour la céfuroxime, il est bien évalué sur le test. Le package, lui, l'évalue sur le test (voir la page du projet).
+- **Le seuil est choisi sur la validation** puis appliqué au test : dans les notebooks, sans validation croisée imbriquée, l'estimation reste un peu optimiste. Le package imbrique la sélection.
+- **Calibration** : examinée mais non corrigée dans les notebooks. Le package choisit entre Platt et isotonic et rapporte le score de Brier.
 - **Découpage par MLST / lignée**, pas par distance phylogénétique fine. Une même étude d'origine peut se retrouver dans plusieurs jeux.
-- **Un seul découpage et un seul seed** : on ne mesure pas la variabilité des résultats.
+- **Un seul découpage et un seul seed** dans les notebooks : la variabilité n'y est pas mesurée. Le package tourne sur plusieurs folds et trois seeds.
+- **Sur la ciprofloxacine, l'apprentissage n'apporte presque rien face à une règle simple** : compter les trois mutations QRDR dominantes et en exiger deux reproduit la décision du modèle sur les 929 isolats du test, à la décision près. Sur les 5 935 isolats, les deux ne diffèrent que 9 fois. La ciprofloxacine est donc le pire cas pour démontrer la méthode, pas un cas représentatif : sur d'autres antibiotiques, l'écart au profit du modèle est net (`experiments/qrdr_baseline.py`, `experiments/baseline_by_antibiotic.py`).
+- **La résistance qui ne passe pas par les mutations QRDR échappe largement au modèle.** Sur des lignées absentes de l'entraînement où la résistance est sporadique, le rappel s'effondre, et abaisser le seuil ne le corrige pas : c'est une limite de ce que les variables contiennent (`experiments/unseen_lineage_diagnosis.py`).
 - **Extension partielle** : l'exploration détaillée ne porte que sur la céfuroxime. L'exécution automatique couvre 8 antibiotiques, et non les 9 du critère strict : amoxicilline, tobramycine, triméthoprime et céfépime n'ont pas été lancés, alors que gentamicine, ceftazidime et céfotaxime, qui relèvent du critère élargi, l'ont été.
 
 **Perspectives**
 
-- Évaluer le Lasso sur le test et comparer systématiquement ses variables à celles de SHAP.
-- Validation croisée groupée (5 folds), plusieurs seeds et intervalles de confiance par bootstrap.
 - Mesurer l'apport des SNP en comparant pangénome seul et pangénome + 198 SNP.
+- Valider sur une source externe : autre centre, autre période.
+- Faire peser le coût clinique d'un résistant manqué dans le choix du seuil, aujourd'hui purement statistique.
+
+Les perspectives de la version précédente de ce README — évaluer le Lasso sur le test, validation croisée groupée multi-seeds, intervalles de confiance par bootstrap — sont traitées dans le package `amr`.
 
 ## 7. Reproduire les résultats
 
 ### 7.1 Installation
 
-Python 3.11 et les bibliothèques suivantes :
+Python 3.11. Le dépôt est un package [uv](https://docs.astral.sh/uv/) ; depuis la racine :
 
 ```bash
-pip install numpy pandas pyarrow scikit-learn xgboost shap torch matplotlib seaborn joblib jupyter
+uv sync
+```
+
+Les notebooks utilisent en plus PyTorch (MLP), seaborn et jupyter, qui ne font pas partie des dépendances du package :
+
+```bash
+uv pip install torch seaborn jupyter
 ```
 
 ### 7.2 Données
@@ -329,7 +341,9 @@ uv run amr benchmark          # écrit reports/candidate.joblib
 uv run amr dashboard          # http://localhost:8501
 ```
 
-La même page se déploie en Hugging Face Space : voir `space/README.md`.
+La même page se déploie en Hugging Face Space : voir `space/README.md`. Le modèle promu s'expose aussi en HTTP (`uv run amr serve`, ou l'image du `Dockerfile`) et se lit hors ligne avec `uv run amr predict --input`. `uv run amr --help` liste les commandes.
+
+La page de présentation du projet est publiée sur GitHub Pages depuis `site/` : <https://hinbenjamin.github.io/Projet_ML_and_DL/>.
 
 ---
 
@@ -337,6 +351,7 @@ La même page se déploie en Hugging Face Space : voir `space/README.md`.
 
 ```text
 Projet_ML_and_DL/
+├── configs/                                 # un YAML par antibiotique (données, modèles, gate, seuils)
 ├── data/
 │   ├── processed/                           # tableaux prêts à l'emploi (versionnés)
 │   │   ├── ecoli_ciprofloxacin_snp.parquet  # 5 935 génomes × 20 929 variables
@@ -344,21 +359,38 @@ Projet_ML_and_DL/
 │   ├── splits_snp_3way/                     # train / val / test ciprofloxacine (versionnés)
 │   ├── splits_all_snp_3way/                 # train / val / test 48 ATB (à générer)
 │   └── Ecoli_AMR_GenotypePhenotype/         # données brutes (non versionnées)
+├── docs/superpowers/                        # spécification et plans de la plateforme
+├── experiments/                             # scripts de diagnostic (baselines, effet du découpage, lignées inconnues)
 ├── notebooks/
 │   ├── ciprofloxacine_exploration.ipynb     # notebook principal (+ export .html)
 │   ├── all_antibiotic.ipynb                 # extension 48 ATB (+ exports .html / .pdf)
 │   └── exploration_*.ipynb                  # brouillons personnels des membres de l'équipe
-├── src/
-│   ├── amr/
-│   │   └── data/
-│   │       ├── add_qrdr_snps.py             # extraction des 198 SNP QRDR depuis le VCF
-│   │       ├── make_splits.py               # découpage ciprofloxacine, groupé par MLST
-│   │       └── make_3way_splits_all_snp.py  # découpage 48 ATB, groupé par lignée
-│   └── pipeline.py                          # préparation des données + pipeline complet par antibiotique
+├── site/                                    # page du projet, publiée sur GitHub Pages
 ├── slides/
 │   ├── presentation_antibiotiques.qmd       # présentation Quarto (+ export .html)
 │   ├── images/                              # figures
 │   └── custom.scss
+├── space/                                   # Hugging Face Space (tableau de bord)
+├── src/
+│   ├── amr/                                 # package installable, commande `amr`
+│   │   ├── benchmark/                       # validation croisée imbriquée, candidat final
+│   │   ├── data/                            # chargement, schémas, hachage, découpages
+│   │   │   ├── add_qrdr_snps.py             # extraction des 198 SNP QRDR depuis le VCF
+│   │   │   ├── make_splits.py               # découpage ciprofloxacine, groupé par MLST
+│   │   │   └── make_3way_splits_all_snp.py  # découpage 48 ATB, groupé par lignée
+│   │   ├── evaluation/                      # métriques, calibration, bootstrap, sous-groupes
+│   │   ├── explain/                         # SHAP global et local
+│   │   ├── gwas/                            # analyse d'association sur le train
+│   │   ├── models/                          # familles de modèles comparées
+│   │   ├── monitoring/                      # dérive (PSI / KS) et journal de prédictions
+│   │   ├── registry/                        # MLflow, gate d'évaluation, promotion
+│   │   ├── serving/                         # API FastAPI, ingestion, bundle servi
+│   │   ├── cli.py                           # commande `amr`
+│   │   └── dashboard.py                     # tableau de bord Streamlit
+│   └── pipeline.py                          # pipeline historique par antibiotique (notebooks)
+├── tests/                                   # 23 fichiers de tests (pytest)
+├── Dockerfile                               # image de service de l'API
+├── LICENSE                                  # MIT
 └── README.md
 ```
 
@@ -382,8 +414,8 @@ Projet_ML_and_DL/
 
 ## Équipe
 
-- [ ] **Benjamin HIN**
-- [ ] **Alexandre AITOUR**
-- [ ] **Baptiste JACQUET**
+- **Benjamin HIN**
+- **Alexandre AITOUR**
+- **Baptiste JACQUET**
 
 Projet réalisé dans le cadre d'un cours de Machine Learning / Deep Learning.
