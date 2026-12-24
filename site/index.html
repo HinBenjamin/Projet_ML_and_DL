@@ -204,6 +204,9 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 .access > div + div{margin-top:14px}
 .access h3{font-size:.68rem;color:var(--green-lit);line-height:1.6;margin-bottom:10px}
 .access p{font-size:.9rem;color:var(--text-soft)}
+.access p + p{margin-top:10px}
+.pose{background:var(--void);border:1px solid var(--edge);padding:12px;margin-bottom:12px;overflow-x:auto}
+.pose code{font-family:var(--mono);font-size:.78rem;color:var(--green-lit);line-height:1.9;white-space:pre}
 
 /* ---------- footer ---------- */
 
@@ -525,13 +528,22 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
       </div>
       <div class="access">
         <div>
-          <h3>Le code</h3>
-          <p><a href="https://github.com/HinBenjamin/Projet_ML_and_DL">github.com/HinBenjamin/Projet_ML_and_DL</a>, sous licence MIT : réutilisation libre, y compris commerciale, à condition de conserver la mention d'auteur.</p>
-          <p class="count">Le dépôt contient aujourd'hui les carnets d'analyse, les scripts de préparation des données et cette page. L'interface de programmation et le modèle entraîné y seront publiés.</p>
+          <h3>Installer</h3>
+          <pre class="pose"><code>git clone https://github.com/HinBenjamin/Projet_ML_and_DL.git
+cd Projet_ML_and_DL
+uv sync
+uv run amr run --config configs/ciprofloxacin.yaml</code></pre>
+          <p>La dernière commande enchaîne nettoyage, découpage, validation croisée, barrière de qualité et rédaction d'une fiche. Elle écrit un dossier horodaté contenant la configuration figée, un journal en texte nu et les empreintes des données lues.</p>
         </div>
         <div>
-          <h3>Poser une question</h3>
-          <p>Les demandes passent par les <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/issues">signalements du dépôt</a>. Les échanges y sont publics, ce qui laisse une trace consultable par les suivants.</p>
+          <h3>Ce que le dépôt contient</h3>
+          <p>Le paquet Python et ses neuf commandes, dont l'API de service et le tableau de bord ; les 5 935 souches du jeu ciprofloxacine et leur découpage ; les carnets d'exploration ; et cette page. Le modèle entraîné n'est pas versionné : la commande ci-dessus le reconstruit en huit minutes.</p>
+          <p class="count">268 tests, vérifiés par intégration continue à chaque modification. Types vérifiés sur l'ensemble du code source.</p>
+        </div>
+        <div>
+          <h3>Participer</h3>
+          <p>Mise en place, conventions et manière de proposer un changement : <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. Les questions et les signalements passent par les <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/issues">issues du dépôt</a>, où les échanges restent consultables par les suivants.</p>
+          <p>Le code est sous <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/blob/main/LICENSE">licence MIT</a> : réutilisation libre, y compris commerciale, à condition de conserver la mention d'auteur. Pour citer ce travail, <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/blob/main/CITATION.cff">CITATION.cff</a>.</p>
         </div>
       </div>
     </div>

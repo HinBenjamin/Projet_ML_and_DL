@@ -14,7 +14,7 @@ Démo du projet : prédiction de la résistance d'*E. coli* à la ciprofloxacine
 partir du génome. La page est en lecture seule — elle affiche ce que le
 benchmark a produit (métriques de test, lignées, SHAP) et laisse essayer le
 modèle sur un isolat fictif. Mêmes couleurs que la présentation Quarto
-(`slides/custom.scss`), via `.streamlit/config.toml`.
+(`research/slides/custom.scss`), via `.streamlit/config.toml`.
 
 ## Déployer
 

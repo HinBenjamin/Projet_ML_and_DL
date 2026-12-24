@@ -1,0 +1,41 @@
+# Lint, types et tests, sur chaque poussée et chaque proposition de fusion.
+# Le badge du README pointe sur ce workflow : il doit donc vraiment tout lancer.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        # Le dépôt porte 165 Mo de données versionnées : un clone superficiel
+        # suffit, inutile de tirer tout l'historique de ces fichiers.
+        with:
+          fetch-depth: 1
+
+      - name: Installer uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Installer les dépendances
+        run: uv sync --frozen
+
+      - name: Lint (ruff)
+        run: uv run ruff check src tests
+
+      - name: Types (mypy)
+        run: uv run mypy src
+
+      - name: Tests (pytest)
+        run: uv run pytest tests -q

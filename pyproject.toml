@@ -10,6 +10,10 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest", "hypothesis", "httpx", "ruff", "mypy"]
+# Les notebooks de research/ entrainent un MLP et se lisent dans Jupyter.
+# Hors du coeur : l'outil en ligne de commande n'a besoin ni de l'un ni de
+# l'autre, et torch pese deux gigaoctets.
+research = ["torch", "jupyter", "seaborn"]
 
 [project.scripts]
 amr = "amr.cli:main"

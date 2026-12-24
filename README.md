@@ -1,15 +1,63 @@
-# 🧬 Prédire la résistance aux antibiotiques à partir du génome
+# Crible
 
-On cherche à prédire si une souche d'*E. coli* est **résistante ou sensible** à un antibiotique **à partir de son génome**. Chaque génome est décrit par la présence ou l'absence de ~20 000 gènes (pangénome) et par 198 mutations connues (SNP). On compare des modèles de ML (régression logistique, Lasso, Random Forest, XGBoost) et de DL (MLP). On vérifie aussi que les variables qu'ils utilisent ont un sens biologique.
+**Prédire la résistance d'une souche bactérienne à un antibiotique, à partir de son génome.**
 
-L'objectif n'est pas seulement d'obtenir un bon score, mais un modèle **utile, interprétable et honnêtement évalué** : split groupé pour éviter la fuite de clones, métriques adaptées au déséquilibre, **régularisation Lasso (L1)** pour sélectionner les variables, seuil choisi sur la validation, et lecture biologique des variables.
+[![tests](https://github.com/HinBenjamin/Projet_ML_and_DL/actions/workflows/tests.yml/badge.svg)](https://github.com/HinBenjamin/Projet_ML_and_DL/actions/workflows/tests.yml)
+[![licence MIT](https://img.shields.io/badge/licence-MIT-16a34a)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-8b5cf6)](pyproject.toml)
+[![vitrine](https://img.shields.io/badge/vitrine-en%20ligne-71717a)](https://hinbenjamin.github.io/Projet_ML_and_DL/)
 
-Le projet se déroule en deux temps :
+Crible lit le génome d'une souche — la présence ou l'absence d'environ 20 000 gènes,
+plus 198 mutations ponctuelles connues — et estime si elle résiste à l'antibiotique
+étudié. Le cas traité en détail est *Escherichia coli* face à la **ciprofloxacine**,
+sur 5 935 souches.
 
-1. **Ciprofloxacine** : le cas d'étude principal, traité en détail.
-2. **48 antibiotiques** : extension à d'autres molécules. On sélectionne les antibiotiques pour lesquels on a assez de données (9 au critère strict). On en explore un en détail (la céfuroxime), puis on applique un pipeline automatique à 8 antibiotiques.
+L'objectif n'est pas le meilleur score, mais un modèle **utile, interprétable et
+honnêtement évalué** : découpage groupé par lignée pour éviter qu'un clone passe
+d'un côté à l'autre, métriques adaptées au déséquilibre des classes, sélection de
+variables par Lasso, seuil choisi sur la validation, et lecture biologique de ce
+que le modèle retient.
 
-> **Source des résultats.** Les chiffres de ce README viennent des sorties des notebooks `notebooks/ciprofloxacine_exploration.ipynb` et `notebooks/all_antibiotic.ipynb`.
+## En trois commandes
+
+```bash
+git clone https://github.com/HinBenjamin/Projet_ML_and_DL.git && cd Projet_ML_and_DL
+uv sync
+uv run amr run --config configs/ciprofloxacin.yaml
+```
+
+La dernière enchaîne nettoyage, découpage, validation croisée, barrière de qualité,
+analyse multivariée et rédaction d'une fiche. Elle écrit un dossier horodaté dans
+`runs/`, contenant la configuration figée, un journal en texte nu, les empreintes
+des données, la carte des souches et **`fiche.html`** : ce qui a tourné, ce qui en
+est sorti, et ce qui a été refusé.
+
+Relancée sans rien changer, elle saute ce qui est déjà à jour — 14 secondes au lieu
+de 8 minutes.
+
+> **Elle ne met rien en service.** La barrière est évaluée et rapportée ; promouvoir
+> un modèle reste un geste séparé et délibéré (`amr promote`).
+
+## Les autres commandes
+
+| Commande | Ce qu'elle fait |
+| --- | --- |
+| `amr run` | toute la chaîne, de la donnée à la fiche |
+| `amr benchmark` | la comparaison de modèles seule, enregistrée dans MLflow |
+| `amr promote` | met un modèle validé en service |
+| `amr predict` | une prédiction en ligne de commande |
+| `amr serve` | une API REST (FastAPI) |
+| `amr dashboard` | un tableau de bord interactif (Streamlit) |
+| `amr validate-data` | vérifie un jeu de données avant tout calcul |
+| `amr drift-report` | compare les données reçues à celles de l'entraînement |
+| `amr gwas-report` | association variable par variable |
+
+## Contribuer, citer, licence
+
+- Mise en place, conventions et manière de proposer un changement : [CONTRIBUTING.md](CONTRIBUTING.md)
+- Pour citer ce travail : [CITATION.cff](CITATION.cff)
+- Licence [MIT](LICENSE) — faites-en ce que vous voulez, sans garantie
+- Une question, un bogue : [ouvrez une issue](https://github.com/HinBenjamin/Projet_ML_and_DL/issues)
 
 ---
 
@@ -242,7 +290,7 @@ Explication probable : la résistance aux céphalosporines comme la céfuroxime 
 
 ### 5.4 Passage à l'échelle : exécution du pipeline sur 8 antibiotiques
 
-`src/pipeline.py` contient une fonction `run_antibiotic_pipeline(atb, data)`. Elle applique automatiquement le même protocole à un antibiotique : XGBoost et Lasso, choix du modèle et du seuil sur la validation, évaluation sur le test. Une **version précédente** de `all_antibiotic.ipynb` (commit `5450a78`) l'a lancée en boucle sur **8 antibiotiques** : les 5 premiers du critère strict + gentamicine, ceftazidime et céfotaxime. Cette boucle n'est plus dans la version actuelle du notebook. Les résultats ci-dessous viennent de cette exécution : fichier `reports/summary_by_atb.csv` (présent dans ce commit, plus dans l'arbre actuel) et figure `slides/images/fig_batch_pr_auc.png`.
+`src/pipeline.py` contient une fonction `run_antibiotic_pipeline(atb, data)`. Elle applique automatiquement le même protocole à un antibiotique : XGBoost et Lasso, choix du modèle et du seuil sur la validation, évaluation sur le test. Une **version précédente** de `all_antibiotic.ipynb` (commit `5450a78`) l'a lancée en boucle sur **8 antibiotiques** : les 5 premiers du critère strict + gentamicine, ceftazidime et céfotaxime. Cette boucle n'est plus dans la version actuelle du notebook. Les résultats ci-dessous viennent de cette exécution : fichier `reports/summary_by_atb.csv` (présent dans ce commit, plus dans l'arbre actuel) et figure `research/slides/images/fig_batch_pr_auc.png`.
 
 | Antibiotique                  | Critère | Génomes test | % R test |     PR-AUC test | Hasard (= % R) |
 | ----------------------------- | -------- | ------------: | -------: | --------------: | -------------: |
@@ -287,10 +335,17 @@ Dans les 8 cas, XGBoost est le modèle retenu.
 
 ### 7.1 Installation
 
-Python 3.11 et les bibliothèques suivantes :
+Python 3.11 ou plus, et [uv](https://docs.astral.sh/uv/) :
 
 ```bash
-pip install numpy pandas pyarrow scikit-learn xgboost shap torch matplotlib seaborn joblib jupyter
+uv sync
+```
+
+Les notebooks de `research/` demandent en plus Jupyter et PyTorch, qui ne font pas
+partie du cœur :
+
+```bash
+uv sync --group research
 ```
 
 ### 7.2 Données
@@ -315,8 +370,8 @@ uv run python -m amr.data.make_splits       # crée data/splits_snp_3way/
 
 | Notebook                                       | Contenu                                                                                  | Prérequis                                             |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `notebooks/ciprofloxacine_exploration.ipynb` | **notebook principal** : modèles ML, seuil, calibration, test, SHAP, erreurs, MLP | aucun                                                  |
-| `notebooks/all_antibiotic.ipynb`             | sélection des antibiotiques puis analyse complète d'un antibiotique (`ATB`)          | splits 48 ATB générés ; utilise `src/pipeline.py` |
+| `research/notebooks/ciprofloxacine_exploration.ipynb` | **notebook principal** : modèles ML, seuil, calibration, test, SHAP, erreurs, MLP | aucun                                                  |
+| `research/notebooks/all_antibiotic.ipynb`             | sélection des antibiotiques puis analyse complète d'un antibiotique (`ATB`)          | splits 48 ATB générés ; utilise `src/pipeline.py` |
 
 Exécuter les notebooks de haut en bas. Des exports HTML / PDF sont disponibles à côté de chaque notebook pour une lecture sans exécution.
 
@@ -329,7 +384,7 @@ uv run amr benchmark          # écrit reports/candidate.joblib
 uv run amr dashboard          # http://localhost:8501
 ```
 
-La même page se déploie en Hugging Face Space : voir `space/README.md`.
+La même page se déploie en Hugging Face Space : voir `deploy/space/README.md`.
 
 ---
 
@@ -337,30 +392,35 @@ La même page se déploie en Hugging Face Space : voir `space/README.md`.
 
 ```text
 Projet_ML_and_DL/
-├── data/
-│   ├── processed/                           # tableaux prêts à l'emploi (versionnés)
-│   │   ├── ecoli_ciprofloxacin_snp.parquet  # 5 935 génomes × 20 929 variables
-│   │   └── ecoli_all_snp.parquet            # 6 949 génomes × 34 744 variables, 48 ATB
-│   ├── splits_snp_3way/                     # train / val / test ciprofloxacine (versionnés)
-│   ├── splits_all_snp_3way/                 # train / val / test 48 ATB (à générer)
-│   └── Ecoli_AMR_GenotypePhenotype/         # données brutes (non versionnées)
-├── notebooks/
-│   ├── ciprofloxacine_exploration.ipynb     # notebook principal (+ export .html)
-│   ├── all_antibiotic.ipynb                 # extension 48 ATB (+ exports .html / .pdf)
-│   └── exploration_*.ipynb                  # brouillons personnels des membres de l'équipe
-├── src/
-│   ├── amr/
-│   │   └── data/
-│   │       ├── add_qrdr_snps.py             # extraction des 198 SNP QRDR depuis le VCF
-│   │       ├── make_splits.py               # découpage ciprofloxacine, groupé par MLST
-│   │       └── make_3way_splits_all_snp.py  # découpage 48 ATB, groupé par lignée
-│   └── pipeline.py                          # préparation des données + pipeline complet par antibiotique
-├── slides/
-│   ├── presentation_antibiotiques.qmd       # présentation Quarto (+ export .html)
-│   ├── images/                              # figures
-│   └── custom.scss
-└── README.md
+├── src/amr/            l'outil : un paquet Python, neuf commandes
+│   ├── data/             nettoyage, SNP QRDR, découpage groupé par lignée
+│   ├── models/           les familles comparées
+│   ├── benchmark/        validation croisée groupée, choix du candidat
+│   ├── evaluation/       métriques, calibration, intervalles, sous-groupes
+│   ├── registry/         barrière de promotion, MLflow
+│   ├── explore/          ACP par lignée, contexte du jeu, mutations
+│   ├── explain/          SHAP
+│   ├── gwas/             association variable par variable
+│   ├── serving/          API FastAPI
+│   ├── monitoring/       dérive des données reçues
+│   ├── run/              la chaîne d'un seul geste, et la fiche de suivi
+│   ├── cli.py            les neuf commandes
+│   └── dashboard.py      le tableau de bord Streamlit
+├── tests/              268 tests
+├── configs/            une cible par fichier (ciprofloxacine, cefotaxime)
+├── data/               tableaux prêts à l'emploi et découpages (versionnés)
+├── site/               la vitrine publiée sur GitHub Pages
+├── docs/               conception et plans
+├── research/           l'exploratoire, pas le produit
+│   ├── notebooks/        exploration ciprofloxacine, extension 48 antibiotiques
+│   ├── experiments/      scripts ponctuels de comparaison
+│   └── slides/           la présentation Quarto
+├── deploy/space/       emballage Hugging Face du tableau de bord
+└── runs/               les dossiers d'exécution (ignorés par git)
 ```
+
+Deux dossiers apparaissent à l'usage et ne sont pas versionnés : `reports/`, ce que
+le benchmark écrit, et `runs/`, un dossier horodaté par exécution.
 
 ---
 
