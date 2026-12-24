@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+title: "Crible : prédiction de la résistance aux antibiotiques à partir du génome"
+message: "Si ce travail vous sert, merci de le citer ainsi."
+type: software
+authors:
+  - family-names: Hin
+    given-names: Benjamin
+    alias: HinBenjamin
+repository-code: "https://github.com/HinBenjamin/Projet_ML_and_DL"
+url: "https://hinbenjamin.github.io/Projet_ML_and_DL/"
+abstract: >-
+  Crible estime si une souche d'Escherichia coli résiste à un antibiotique à
+  partir de son génome : présence ou absence d'environ 20 000 gènes du
+  pangénome, et 198 mutations ponctuelles des régions QRDR. Le cas traité en
+  détail est la ciprofloxacine, sur 5 935 souches réparties en 423 lignées
+  MLST. Le découpage entraînement / validation / test est groupé par lignée,
+  pour qu'aucun clone ne passe d'un côté à l'autre. Une seule commande
+  enchaîne nettoyage, découpage, validation croisée, barrière de qualité et
+  rédaction d'une fiche de suivi traçable.
+keywords:
+  - résistance aux antibiotiques
+  - Escherichia coli
+  - ciprofloxacine
+  - pangénome
+  - apprentissage automatique
+  - reproductibilité
+license: MIT
+version: 0.1.0
+date-released: "2026-12-24"

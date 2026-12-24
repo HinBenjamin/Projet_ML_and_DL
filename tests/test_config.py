@@ -96,3 +96,26 @@ def test_gate_thresholds_reject_non_probabilities(value):
     data["gate"]["min_recall_cv"] = value
     with pytest.raises(ValidationError):
         AppConfig.model_validate(data)
+
+
+def test_les_configs_existantes_se_chargent_sans_section_raw():
+    # Les deux configurations livrées partent d'un parquet déjà nettoyé : la
+    # nouvelle section ne doit pas devenir obligatoire sous elles.
+    for nom in ("configs/ciprofloxacin.yaml", "configs/cefotaxime.yaml"):
+        assert load_config(nom).raw is None
+
+
+def test_une_config_avec_raw_expose_les_chemins(tmp_path):
+    import yaml
+
+    brut = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    brut["raw"] = {"vcf": "data/raw/variants.vcf.gz", "csv": "data/raw/isolats.csv"}
+    chemin = tmp_path / "avec_raw.yaml"
+    chemin.write_text(yaml.safe_dump(brut), encoding="utf-8")
+
+    config = load_config(chemin)
+
+    assert config.raw.vcf == Path("data/raw/variants.vcf.gz")
+    assert config.raw.csv == Path("data/raw/isolats.csv")
+    assert config.raw.min_carriers == 5
+    assert config.raw.max_carriers == 0

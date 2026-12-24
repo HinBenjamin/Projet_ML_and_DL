@@ -10,6 +10,10 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest", "hypothesis", "httpx", "ruff", "mypy"]
+# Les notebooks de research/ entrainent un MLP et se lisent dans Jupyter.
+# Hors du coeur : l'outil en ligne de commande n'a besoin ni de l'un ni de
+# l'autre, et torch pese deux gigaoctets.
+research = ["torch", "jupyter", "seaborn"]
 
 [project.scripts]
 amr = "amr.cli:main"
@@ -20,6 +24,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/amr"]
+# Les polices que la fiche de suivi incorpore dans son HTML.
+artifacts = ["src/amr/run/fonts/*.woff2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

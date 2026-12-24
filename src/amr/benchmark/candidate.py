@@ -4,7 +4,7 @@ import hashlib
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Protocol, cast
 
 import joblib
 import numpy as np
@@ -17,7 +17,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from amr.benchmark.cv import BenchmarkResult, inner_grouped_split, select_on_inner
+from amr.benchmark.cv import inner_grouped_split, select_on_inner
 from amr.config import AppConfig
 from amr.data.hashing import sha256_file, splits_hash
 from amr.data.loader import Splits
@@ -66,7 +66,18 @@ class Candidate:
 BASELINE_METRICS = ("pr_auc_mean", "f1_mean")
 
 
-def baseline_gap(result: BenchmarkResult) -> dict[str, Any] | None:
+class HasSummary(Protocol):
+    """Tout ce que ces deux fonctions lisent d'un résultat de benchmark.
+
+    Une chaîne qui a sauté le benchmark relit le résumé depuis le CSV : elle
+    n'a pas de BenchmarkResult à offrir, seulement sa table.
+    """
+
+    @property
+    def summary(self) -> pd.DataFrame: ...
+
+
+def baseline_gap(result: HasSummary) -> dict[str, Any] | None:
     """How far the best learned model is above a depth-2 tree, or None.
 
     Reports PR-AUC and F1 together on purpose. PR-AUC flatters a continuous
@@ -102,7 +113,7 @@ def baseline_gap(result: BenchmarkResult) -> dict[str, Any] | None:
     }
 
 
-def select_winner(result: BenchmarkResult) -> str:
+def select_winner(result: HasSummary) -> str:
     if result.summary.empty:
         raise ValueError("Benchmark summary is empty")
     means = result.summary.groupby("family")["pr_auc_mean"].mean()

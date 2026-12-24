@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prédiction de la résistance aux antibiotiques — E. coli</title>
+<title>Crible — prédiction de la résistance aux antibiotiques</title>
 <meta name="description" content="Estimer la résistance d'une souche d'E. coli à la ciprofloxacine à partir de son génome. Résultats mesurés, méthode d'évaluation et limites de l'outil.">
 <meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="fonts.css">
@@ -204,6 +204,9 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
 .access > div + div{margin-top:14px}
 .access h3{font-size:.68rem;color:var(--green-lit);line-height:1.6;margin-bottom:10px}
 .access p{font-size:.9rem;color:var(--text-soft)}
+.access p + p{margin-top:10px}
+.pose{background:var(--void);border:1px solid var(--edge);padding:12px;margin-bottom:12px;overflow-x:auto}
+.pose code{font-family:var(--mono);font-size:.78rem;color:var(--green-lit);line-height:1.9;white-space:pre}
 
 /* ---------- footer ---------- */
 
@@ -216,13 +219,50 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
   .matrix{grid-template-columns:repeat(20,1fr)}
   .top{position:static}
 }
+
+/* --- Champ de microscope : E. coli en pixel art ------------------------- */
+.champ{margin:26px 0 0}
+.champ .vitre{position:relative;overflow:hidden;border:1px solid var(--edge);
+  background:var(--panel);height:300px}
+.champ::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(var(--panel-2) 1px,transparent 1px),
+                   linear-gradient(90deg,var(--panel-2) 1px,transparent 1px);
+  background-size:16px 16px;opacity:.6}
+.coli{position:absolute;left:0;shape-rendering:crispEdges}
+.coli.c1{top:24px;width:384px}
+.coli.c2{top:128px;width:288px;opacity:.62}
+.coli.c3{top:212px;width:208px;opacity:.38}
+.coli .corps{fill:#16a34a}
+.coli .bord{fill:#0f7a38}
+.coli .gene{fill:#1e5f33}
+.coli .mut{fill:#8b5cf6}
+.coli .flag{stroke:#16a34a;stroke-width:2;fill:none;stroke-linecap:square}
+.champ figcaption{margin:10px 0 0;color:var(--text-faint);font-size:11px;max-width:78ch}
+/* Sans mouvement : une seule image, posee, rien ne bouge. */
+.coli{transform:translateX(18%)}
+.coli .f2,.coli .f3{opacity:0}
+@media (prefers-reduced-motion:no-preference){
+  .coli{animation:derive linear infinite}
+  .coli.c1{animation-duration:26s}
+  .coli.c2{animation-duration:38s;animation-delay:-9s}
+  .coli.c3{animation-duration:52s;animation-delay:-20s}
+  .coli .f1,.coli .f2,.coli .f3{animation:battement .42s steps(1,end) infinite}
+  .coli .f2{animation-delay:-.14s}
+  .coli .f3{animation-delay:-.28s}
+  .coli .mut{animation:pulse 2.6s steps(1,end) infinite}
+  @keyframes derive{from{transform:translateX(-28%)}to{transform:translateX(118%)}}
+  @keyframes battement{0%,33.33%{opacity:1}33.34%,100%{opacity:0}}
+  @keyframes pulse{0%,60%{fill:#8b5cf6}61%,100%{fill:#5b3fa8}}
+}
+.mark .cible{color:var(--text-faint);font-family:var(--mono);font-size:12px;letter-spacing:0}
+@media (max-width:640px){.mark .cible{display:none}}
 </style>
 </head>
 <body>
 
 <header class="top">
   <div class="wrap">
-    <a class="mark" href="#"><b>&gt;</b> ciprofloxacine / e.&nbsp;coli</a>
+    <a class="mark" href="#"><b>&gt;</b> crible <span class="cible">· ciprofloxacine / e.&nbsp;coli</span></a>
     <nav class="nav" aria-label="Sections">
       <a href="#usage">usage</a>
       <a href="#resultats">résultats</a>
@@ -270,6 +310,82 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
         </div>
         <button class="replay" id="replay" type="button">rejouer l'animation</button>
       </div>
+    </div>
+  </section>
+
+
+  <section class="band" id="bacterie">
+    <div class="wrap">
+      <h2>La bactérie étudiée</h2>
+      <p class="lede" style="max-width:66ch"><i>Escherichia coli</i> : un bacille mobile, en bâtonnet, propulsé par ses flagelles. Les 5&nbsp;935 souches du jeu de données appartiennent toutes à cette espèce, réparties en 423 lignées.</p>
+      <figure class="champ">
+        <div class="vitre">
+      <svg class="coli c1" viewBox="0 0 96 28" aria-hidden="true">
+        <g class="flag f1"><path d="M30 10 L22 8 L14 12 L6 10"/><path d="M30 14 L21 16 L13 13 L4 15"/><path d="M30 18 L23 21 L15 19 L7 22"/></g>
+        <g class="flag f2"><path d="M30 10 L22 12 L14 8 L6 11"/><path d="M30 14 L21 12 L13 17 L4 14"/><path d="M30 18 L23 16 L15 22 L7 18"/></g>
+        <g class="flag f3"><path d="M30 10 L22 10 L14 14 L6 8"/><path d="M30 14 L21 17 L13 11 L4 17"/><path d="M30 18 L23 19 L15 15 L7 21"/></g>
+        <rect class="bord" x="38" y="5" width="44" height="2"/>
+        <rect class="bord" x="34" y="7" width="52" height="2"/>
+        <rect class="corps" x="32" y="9" width="56" height="10"/>
+        <rect class="bord" x="34" y="19" width="52" height="2"/>
+        <rect class="bord" x="38" y="21" width="44" height="2"/>
+        <rect class="bord" x="30" y="9" width="2" height="10"/>
+        <rect class="bord" x="88" y="9" width="2" height="10"/>
+        <rect class="gene" x="38" y="11" width="6" height="2"/>
+        <rect class="gene" x="48" y="11" width="10" height="2"/>
+        <rect class="gene" x="62" y="11" width="4" height="2"/>
+        <rect class="gene" x="40" y="15" width="8" height="2"/>
+        <rect class="gene" x="56" y="15" width="6" height="2"/>
+        <rect class="gene" x="70" y="15" width="12" height="2"/>
+        <rect class="mut" x="60" y="11" width="2" height="2"/>
+        <rect class="mut" x="68" y="11" width="2" height="2"/>
+        <rect class="mut" x="52" y="15" width="2" height="2"/>
+      </svg>
+      <svg class="coli c2" viewBox="0 0 96 28" aria-hidden="true">
+        <g class="flag f1"><path d="M30 10 L22 8 L14 12 L6 10"/><path d="M30 14 L21 16 L13 13 L4 15"/><path d="M30 18 L23 21 L15 19 L7 22"/></g>
+        <g class="flag f2"><path d="M30 10 L22 12 L14 8 L6 11"/><path d="M30 14 L21 12 L13 17 L4 14"/><path d="M30 18 L23 16 L15 22 L7 18"/></g>
+        <g class="flag f3"><path d="M30 10 L22 10 L14 14 L6 8"/><path d="M30 14 L21 17 L13 11 L4 17"/><path d="M30 18 L23 19 L15 15 L7 21"/></g>
+        <rect class="bord" x="38" y="5" width="44" height="2"/>
+        <rect class="bord" x="34" y="7" width="52" height="2"/>
+        <rect class="corps" x="32" y="9" width="56" height="10"/>
+        <rect class="bord" x="34" y="19" width="52" height="2"/>
+        <rect class="bord" x="38" y="21" width="44" height="2"/>
+        <rect class="bord" x="30" y="9" width="2" height="10"/>
+        <rect class="bord" x="88" y="9" width="2" height="10"/>
+        <rect class="gene" x="38" y="11" width="6" height="2"/>
+        <rect class="gene" x="48" y="11" width="10" height="2"/>
+        <rect class="gene" x="62" y="11" width="4" height="2"/>
+        <rect class="gene" x="40" y="15" width="8" height="2"/>
+        <rect class="gene" x="56" y="15" width="6" height="2"/>
+        <rect class="gene" x="70" y="15" width="12" height="2"/>
+        <rect class="mut" x="60" y="11" width="2" height="2"/>
+        <rect class="mut" x="68" y="11" width="2" height="2"/>
+        <rect class="mut" x="52" y="15" width="2" height="2"/>
+      </svg>
+      <svg class="coli c3" viewBox="0 0 96 28" aria-hidden="true">
+        <g class="flag f1"><path d="M30 10 L22 8 L14 12 L6 10"/><path d="M30 14 L21 16 L13 13 L4 15"/><path d="M30 18 L23 21 L15 19 L7 22"/></g>
+        <g class="flag f2"><path d="M30 10 L22 12 L14 8 L6 11"/><path d="M30 14 L21 12 L13 17 L4 14"/><path d="M30 18 L23 16 L15 22 L7 18"/></g>
+        <g class="flag f3"><path d="M30 10 L22 10 L14 14 L6 8"/><path d="M30 14 L21 17 L13 11 L4 17"/><path d="M30 18 L23 19 L15 15 L7 21"/></g>
+        <rect class="bord" x="38" y="5" width="44" height="2"/>
+        <rect class="bord" x="34" y="7" width="52" height="2"/>
+        <rect class="corps" x="32" y="9" width="56" height="10"/>
+        <rect class="bord" x="34" y="19" width="52" height="2"/>
+        <rect class="bord" x="38" y="21" width="44" height="2"/>
+        <rect class="bord" x="30" y="9" width="2" height="10"/>
+        <rect class="bord" x="88" y="9" width="2" height="10"/>
+        <rect class="gene" x="38" y="11" width="6" height="2"/>
+        <rect class="gene" x="48" y="11" width="10" height="2"/>
+        <rect class="gene" x="62" y="11" width="4" height="2"/>
+        <rect class="gene" x="40" y="15" width="8" height="2"/>
+        <rect class="gene" x="56" y="15" width="6" height="2"/>
+        <rect class="gene" x="70" y="15" width="12" height="2"/>
+        <rect class="mut" x="60" y="11" width="2" height="2"/>
+        <rect class="mut" x="68" y="11" width="2" height="2"/>
+        <rect class="mut" x="52" y="15" width="2" height="2"/>
+      </svg>
+        </div>
+        <figcaption>Illustration en pixel art, pas une image de microscope. La forme et les flagelles sont stylisés ; les marques violettes évoquent les variables qui portent la décision, elles ne localisent aucune mutation réelle.</figcaption>
+      </figure>
     </div>
   </section>
 
@@ -412,13 +528,22 @@ h2{font-size:clamp(1rem,2vw,1.4rem);line-height:1.5;max-width:22ch;margin-bottom
       </div>
       <div class="access">
         <div>
-          <h3>Le code</h3>
-          <p><a href="https://github.com/HinBenjamin/Projet_ML_and_DL">github.com/HinBenjamin/Projet_ML_and_DL</a>, sous licence MIT : réutilisation libre, y compris commerciale, à condition de conserver la mention d'auteur.</p>
-          <p class="count">Le dépôt contient aujourd'hui les carnets d'analyse, les scripts de préparation des données et cette page. L'interface de programmation et le modèle entraîné y seront publiés.</p>
+          <h3>Installer</h3>
+          <pre class="pose"><code>git clone https://github.com/HinBenjamin/Projet_ML_and_DL.git
+cd Projet_ML_and_DL
+uv sync
+uv run amr run --config configs/ciprofloxacin.yaml</code></pre>
+          <p>La dernière commande enchaîne nettoyage, découpage, validation croisée, barrière de qualité et rédaction d'une fiche. Elle écrit un dossier horodaté contenant la configuration figée, un journal en texte nu et les empreintes des données lues.</p>
         </div>
         <div>
-          <h3>Poser une question</h3>
-          <p>Les demandes passent par les <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/issues">signalements du dépôt</a>. Les échanges y sont publics, ce qui laisse une trace consultable par les suivants.</p>
+          <h3>Ce que le dépôt contient</h3>
+          <p>Le paquet Python et ses neuf commandes, dont l'API de service et le tableau de bord ; les 5 935 souches du jeu ciprofloxacine et leur découpage ; les carnets d'exploration ; et cette page. Le modèle entraîné n'est pas versionné : la commande ci-dessus le reconstruit en huit minutes.</p>
+          <p class="count">268 tests, vérifiés par intégration continue à chaque modification. Types vérifiés sur l'ensemble du code source.</p>
+        </div>
+        <div>
+          <h3>Participer</h3>
+          <p>Mise en place, conventions et manière de proposer un changement : <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. Les questions et les signalements passent par les <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/issues">issues du dépôt</a>, où les échanges restent consultables par les suivants.</p>
+          <p>Le code est sous <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/blob/main/LICENSE">licence MIT</a> : réutilisation libre, y compris commerciale, à condition de conserver la mention d'auteur. Pour citer ce travail, <a href="https://github.com/HinBenjamin/Projet_ML_and_DL/blob/main/CITATION.cff">CITATION.cff</a>.</p>
         </div>
       </div>
     </div>
